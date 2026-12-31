@@ -1,6 +1,6 @@
 # Working on ohttp-gateway
 
-The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gateway`): it opens sealed requests and fetches pictures, never knowing who asked. Runs on Cloudflare Workers today and on any server later.
+The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gateway`): it opens sealed requests and fetches pictures, never knowing who asked. Runs on Cloudflare Workers, as a program, and in Docker.
 
 `README.md` binds the code and changes with it in the same commit.
 
@@ -9,17 +9,18 @@ The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gatewa
 - `make check` — build, vet, tests, bundle for Workers. Run before commit.
 - `make race` — race detector.
 - `make e2e` — client, relay, gateway and a picture server in the Workers runtime (needs `npm ci` in `e2e`); after changes here, in `ohttp-relay`, or in `ohttp/worker`.
-- `make rotate`, `make retire` — change the keys; user-initiated only.
-- `make release` — user-initiated only; the tag deploys.
+- `make dist` — programs for every system, in `dist`.
+- `make image` — Docker image for this machine.
+- `make release` — user-initiated only; the tag publishes programs and image, and deploys.
 - `make deploy` — user-initiated only.
 
 ## Layers
 
 ```text
-gateway        gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
-cmd/worker     Cloudflare Workers: main.go, index.mjs, wrangler.jsonc
-cmd/rotate     makes and signs keys
-e2e            the whole chain in the Workers runtime
+gateway             gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
+cmd/ohttp-gateway   the program and the image; keys.go makes and signs keys
+cmd/worker          Cloudflare Workers: main.go, index.mjs, wrangler.jsonc
+e2e                 the whole chain in the Workers runtime
 ```
 
 - `gateway` knows no platform. The platform gives it a transport and a rate limit.
@@ -50,8 +51,8 @@ e2e            the whole chain in the Workers runtime
 - Errors after the request is opened travel sealed. A picture that breaks off never gets its final chunk.
 - Domains and accounts belong to the deployment, never to the code.
 - No logs, no storage, no cache. Addresses of pictures appear in no error.
-- Private keys live in the folder of `cmd/rotate` and in the secrets of the platform, never in the repository. The signing key never leaves that folder.
-- On a server, the dialer refuses private, loopback, link-local and metadata addresses after the name is resolved. Workers do this themselves.
+- Private keys live in the folder of `ohttp-gateway rotate` and in the secrets of the platform, never in the repository. The signing key never leaves that folder.
+- On a server, `server.PublicWeb` refuses private, loopback, link-local and metadata addresses after the name is resolved. Workers do this themselves.
 - Handlers start no goroutine, set no timer, and never sleep; time limits belong to the platform.
 
 ## Tests

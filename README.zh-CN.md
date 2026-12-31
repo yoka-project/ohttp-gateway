@@ -63,17 +63,64 @@ Go 写的 Oblivious HTTP 网关，只取图片。接收 [ohttp-relay](https://gi
 
 内容损坏，或 `PUBLISHED` 与 `KEYS` 对不上时不启动。
 
-## 部署
+## 运行
+
+先在有备份的目录里生成密钥：
+
+```sh
+ohttp-gateway rotate ~/ohttp-keys
+```
+
+`root` 是客户端信任的公钥。
+
+`gateway.env` 每行一个 `名称=值`。环境变量优先。
+
+程序支持 Linux、macOS、Windows 的 `amd64` 和 `arm64`，从 [Releases](https://github.com/yoka-project/ohttp-gateway/releases) 下载：
+
+```sh
+curl -L https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64.tar.gz | tar -xz ohttp-gateway
+./ohttp-gateway -env gateway.env -listen 127.0.0.1:8080
+```
+
+用 Go 安装：
+
+```sh
+go install github.com/yoka-project/ohttp-gateway/cmd/ohttp-gateway@latest
+```
+
+Docker：
+
+```sh
+docker run --env-file gateway.env -p 127.0.0.1:8080:8080 ghcr.io/yoka-project/ohttp-gateway
+```
+
+| 镜像标签 | |
+|---|---|
+| `latest`、`0.1`、`0.1.0` | 正式版本 |
+| `edge` | `main` 分支 |
+
+| 参数 | 名称 | |
+|---|---|---|
+| `-listen` | `LISTEN` | 监听地址，默认 `127.0.0.1:8080`，镜像内为 `:8080` |
+| `-env` | | 配置文件 |
+| `-version` | | |
+
+程序只提供 HTTP，证书由前面的反向代理负责。
+
+核对下载文件和镜像的来源：
+
+```sh
+gh attestation verify ohttp-gateway-linux-amd64.tar.gz --repo yoka-project/ohttp-gateway
+gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
+```
+
+图片直接获取，不走代理。域名解析后，拒绝内网、回环、链路本地和保留地址。
+
+## 部署到 Cloudflare Workers
 
 需要 Workers Paid 套餐。
 
-1. 在仓库以外的目录生成密钥并备份：
-
-   ```sh
-   make rotate KEYS=~/ohttp-keys
-   ```
-
-   `root` 是客户端信任的公钥。
+1. 生成密钥：`ohttp-gateway rotate ~/ohttp-keys`
 
 2. 写入 Secret，只需一次：
 
@@ -97,7 +144,7 @@ Go 写的 Oblivious HTTP 网关，只取图片。接收 [ohttp-relay](https://gi
    npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
    ```
 
-每次发版时 GitHub Actions 执行第 3 步，配置取自 `production` 环境：
+设置 `DOMAIN` 后，每次发版时 GitHub Actions 执行第 3 步。变量放在仓库，Secret 放在 `production` 环境：
 
 | 名称 | 类型 | |
 |---|---|---|
@@ -112,24 +159,15 @@ Go 写的 Oblivious HTTP 网关，只取图片。接收 [ohttp-relay](https://gi
 
 `DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。公钥列表有效 120 天，每 90 天更换。
 
-1. `make rotate KEYS=~/ohttp-keys`
-2. 写入 `KEYS`，等几分钟，再写入 `PUBLISHED`。
-3. 7 天后运行 `make retire KEYS=~/ohttp-keys`，再写入 `KEYS`。
+1. `ohttp-gateway rotate ~/ohttp-keys`
+2. 用文件 `keys` 更新 `KEYS`，等几分钟，再用文件 `published` 更新 `PUBLISHED`。
+3. 7 天后运行 `ohttp-gateway retire ~/ohttp-keys`，再更新 `KEYS`。
 
-目录里的 `root` 是签名私钥，不放进仓库，也不放到平台上。
+目录里的 `root` 是签名私钥，不放进仓库，也不放到服务器上。
 
-## 其他平台
+## 作为库使用
 
-`gateway.New` 返回 `http.Handler`。
-
-```go
-handler, err := gateway.New(os.Getenv, transport, allow)
-```
-
-| | |
-|---|---|
-| `transport` | 有时限、不走代理的 `http.RoundTripper`；拨号时拒绝内网、回环、链路本地和元数据地址 |
-| `allow` | 限流：`func(ctx context.Context, key string) bool` |
+`gateway.New` 返回 `http.Handler`，由 [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) 或 [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) 运行。在服务器上，传输用 `server.PublicWeb()`。
 
 ## 开发
 
@@ -137,6 +175,8 @@ handler, err := gateway.New(os.Getenv, transport, allow)
 make check
 make race
 npm ci --prefix e2e && make e2e
+make dist
+make image
 ```
 
 `make e2e` 在 Workers 运行时里跑客户端、中继、网关和图片服务器。
@@ -146,7 +186,7 @@ npm ci --prefix e2e && make e2e
 1. 在 [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased` 下写说明。
 2. `make release`；不兼容的改动和新功能用 `make release BUMP=minor`。
 
-标签依次触发测试、部署和 GitHub Release。
+标签依次触发测试、镜像、附带程序的 GitHub Release 和部署。
 
 ## 许可
 

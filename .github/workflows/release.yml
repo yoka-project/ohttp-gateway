@@ -9,26 +9,41 @@ permissions:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/ci.yml
 
-  deploy:
-    needs: check
-    uses: ./.github/workflows/deploy.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
-
   publish:
-    needs: deploy
+    needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make dist
       - run: scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
       - run: test -s "$RUNNER_TEMP/notes.md"
-      - run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+      - run: gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  deploy:
+    needs: publish
+    if: vars.DOMAIN != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

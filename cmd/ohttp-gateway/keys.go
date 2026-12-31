@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,34 +17,11 @@ import (
 	"github.com/yoka-project/ohttp/signed"
 )
 
-const (
-	days  = 120
-	usage = "rotate new|retire <folder>"
-)
+const days = 120
 
 type folder string
 
-func main() {
-	log.SetFlags(0)
-	if len(os.Args) != 3 {
-		log.Fatal(usage)
-	}
-	f := folder(os.Args[2])
-	var err error
-	switch os.Args[1] {
-	case "new":
-		err = f.renew()
-	case "retire":
-		err = f.retire()
-	default:
-		log.Fatal(usage)
-	}
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-
-func (f folder) renew() error {
+func (f folder) rotate() error {
 	if err := os.MkdirAll(string(f), 0o700); err != nil {
 		return err
 	}
@@ -92,7 +68,7 @@ func (f folder) retire() error {
 	}
 	current, _, two := strings.Cut(keys, ",")
 	if !two {
-		return errors.New("rotate: there is no old key")
+		return errors.New("retire: there is no old key")
 	}
 	return f.write("keys", current)
 }

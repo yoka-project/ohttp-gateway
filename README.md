@@ -63,17 +63,64 @@ Open answers: `400` for broken messages, `400` with `ohttp-key` for unknown keys
 
 The gateway does not start when a value is damaged or `PUBLISHED` names none of `KEYS`.
 
-## Deploy
+## Run
+
+Make the keys first, in a folder that is backed up:
+
+```sh
+ohttp-gateway rotate ~/ohttp-keys
+```
+
+`root` is the public key clients trust.
+
+`gateway.env` holds the configuration as `NAME=value` lines. Variables of the environment win.
+
+Program for Linux, macOS and Windows, `amd64` and `arm64`, from the [releases](https://github.com/yoka-project/ohttp-gateway/releases):
+
+```sh
+curl -L https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64.tar.gz | tar -xz ohttp-gateway
+./ohttp-gateway -env gateway.env -listen 127.0.0.1:8080
+```
+
+With Go:
+
+```sh
+go install github.com/yoka-project/ohttp-gateway/cmd/ohttp-gateway@latest
+```
+
+Docker:
+
+```sh
+docker run --env-file gateway.env -p 127.0.0.1:8080:8080 ghcr.io/yoka-project/ohttp-gateway
+```
+
+| Image | |
+|---|---|
+| `latest`, `0.1`, `0.1.0` | Releases |
+| `edge` | `main` |
+
+| Flag | Name | |
+|---|---|---|
+| `-listen` | `LISTEN` | Address, default `127.0.0.1:8080`; `:8080` in the image |
+| `-env` | | Configuration file |
+| `-version` | | |
+
+The program speaks HTTP. A proxy in front of it holds the certificate.
+
+Check where a download or an image comes from:
+
+```sh
+gh attestation verify ohttp-gateway-linux-amd64.tar.gz --repo yoka-project/ohttp-gateway
+gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
+```
+
+Pictures are fetched directly, never through a proxy. Addresses that are private, loopback, link-local or reserved are refused after the name is resolved.
+
+## Deploy to Cloudflare Workers
 
 Needs a Workers Paid plan.
 
-1. Make the keys in a folder outside the repository and back it up:
-
-   ```sh
-   make rotate KEYS=~/ohttp-keys
-   ```
-
-   `root` is the public key clients trust.
+1. Make the keys: `ohttp-gateway rotate ~/ohttp-keys`
 
 2. Set the secrets once:
 
@@ -97,7 +144,7 @@ Needs a Workers Paid plan.
    npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
    ```
 
-GitHub Actions does step 3 for every release, from the environment `production`:
+GitHub Actions does step 3 for every release once `DOMAIN` is set. Variables belong to the repository, secrets to the environment `production`:
 
 | Name | Kind | |
 |---|---|---|
@@ -112,24 +159,15 @@ Roll back: run the workflow **Deploy** with an earlier tag.
 
 `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. The list is valid for 120 days; change it every 90.
 
-1. `make rotate KEYS=~/ohttp-keys`
-2. Set `KEYS`, wait some minutes, set `PUBLISHED`.
-3. After 7 days: `make retire KEYS=~/ohttp-keys`, set `KEYS`.
+1. `ohttp-gateway rotate ~/ohttp-keys`
+2. Set `KEYS` from the file `keys`, wait some minutes, set `PUBLISHED` from the file `published`.
+3. After 7 days: `ohttp-gateway retire ~/ohttp-keys`, set `KEYS`.
 
-The folder holds `root`, the signing key. It belongs neither in the repository nor on the platform.
+The folder holds `root`, the signing key. It belongs neither in a repository nor on the server.
 
-## Other platforms
+## Library
 
-`gateway.New` returns an `http.Handler`.
-
-```go
-handler, err := gateway.New(os.Getenv, transport, allow)
-```
-
-| | |
-|---|---|
-| `transport` | `http.RoundTripper` with a time limit, no proxy, and a dialer that refuses private, loopback, link-local and metadata addresses |
-| `allow` | Rate limit: `func(ctx context.Context, key string) bool` |
+`gateway.New` returns an `http.Handler`; [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) and [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) run it. On a server its transport is `server.PublicWeb()`.
 
 ## Development
 
@@ -137,6 +175,8 @@ handler, err := gateway.New(os.Getenv, transport, allow)
 make check
 make race
 npm ci --prefix e2e && make e2e
+make dist
+make image
 ```
 
 `make e2e` runs client, relay, gateway and a picture server in the Workers runtime.
@@ -146,7 +186,7 @@ npm ci --prefix e2e && make e2e
 1. Add the notes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 2. `make release`, or `make release BUMP=minor` for breaking changes and features.
 
-The tag starts tests, deployment and the GitHub release, in this order.
+The tag starts tests, the image, the GitHub release with the programs, and the deployment, in this order.
 
 ## License
 

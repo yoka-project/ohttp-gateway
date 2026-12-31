@@ -1,7 +1,8 @@
 WRANGLER = npx --yes wrangler@4.177.0
 BUMP     = patch
+NAME     = ohttp-gateway
 
-.PHONY: build vet test race worker check deploy probe release e2e rotate retire
+.PHONY: build vet test race worker check dist image deploy probe release e2e
 
 build:
 	CGO_ENABLED=0 go build ./...
@@ -23,6 +24,12 @@ worker:
 
 check: build vet test worker
 
+dist:
+	scripts/dist.sh $(NAME)
+
+image:
+	docker build --tag $(NAME) .
+
 deploy: worker
 	@test -n "$(DOMAIN)" && test -n "$(REFUSED)" && test -n "$(VERSION)" || { echo "DOMAIN, REFUSED and VERSION are needed"; exit 1; }
 	cd cmd/worker && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
@@ -35,7 +42,3 @@ release:
 
 e2e:
 	go test -count=1 -tags e2e ./e2e
-
-rotate retire:
-	@test -n "$(KEYS)" || { echo "KEYS is a folder outside the repository"; exit 1; }
-	go run ./cmd/rotate $(if $(filter rotate,$@),new,retire) "$(KEYS)"
