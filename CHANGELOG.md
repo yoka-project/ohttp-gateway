@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 (2027-01-01)
+
 - Opens chunked Oblivious HTTP requests and fetches pictures up to 5 MB.
 - Checks every address and redirect; limits requests per host.
 - `ohttp-gateway rotate` makes and signs keys.
