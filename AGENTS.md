@@ -2,7 +2,7 @@
 
 The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gateway`): it opens sealed requests and fetches pictures, never knowing who asked. Runs on Cloudflare Workers today and on any server later.
 
-Docs start at `docs/README.md`: `standards/` binds the code and changes with it in the same commit; `guides/` are steps. The decision behind this repository is `docs/decisions/0013-ohttp-services.md` in `yoka-project/yoka`.
+`README.md` binds the code and changes with it in the same commit.
 
 ## Commands
 
@@ -10,31 +10,33 @@ Docs start at `docs/README.md`: `standards/` binds the code and changes with it 
 - `make race` — race detector.
 - `make e2e` — client, relay, gateway and a picture server in the Workers runtime (needs `npm ci` in `e2e`); after changes here, in `ohttp-relay`, or in `ohttp/worker`.
 - `make rotate`, `make retire` — change the keys; user-initiated only.
+- `make release` — user-initiated only; the tag deploys.
 - `make deploy` — user-initiated only.
 
 ## Layers
 
 ```text
-gateway        http.Handler: gateway.go; address.go what may be asked; picture.go how it is fetched; settings.go
+gateway        gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
 cmd/worker     Cloudflare Workers: main.go, index.mjs, wrangler.jsonc
 cmd/rotate     makes and signs keys
 e2e            the whole chain in the Workers runtime
 ```
 
-- Imports are fixed in `imports_test.go`. Register new packages/imports there first.
-- `gateway` knows no platform. The platform gives it `Web` and `Allow`.
+- `gateway` knows no platform. The platform gives it a transport and a rate limit.
 - It never imports `yoka`; `ohttp-relay` only in tests.
 
 ## Conventions
 
 - One package per capability. No `util`, `common`, `helpers`, or `types` packages.
 - One concept per file, ordered: imports, exported types, entry, helpers in call order. Constants/vars above first user.
+- Inline a helper of one line with one caller.
 - Do not repeat package name in symbol.
-- English, no comments. Put non-obvious invariants (races, server quirks) in `docs/standards/` and tests.
+- English, no comments. Put non-obvious invariants (races, server quirks) in `README.md` and tests.
 - Closed sets are string types with constants. Variants are interfaces with an unexported method.
 - Add an interface, hook, or option only when two callers differ. No bare boolean arguments that hide what a call does.
 - `ctx` first parameter; `context.Background()` only at lifecycle roots.
 - Validate at boundaries (requests, servers, settings). Trust internal types.
+- Prefer the standard library to code of our own.
 - Wrap actionable errors with `%w`. Never put addresses, keys, or contents in errors or logs.
 - Shared goroutine state has one lock and one owner; hand out copies; no mutable package globals.
 - Fix a cause where it arises. No delay, retry, or flag to hide a wrong order.
@@ -46,6 +48,7 @@ e2e            the whole chain in the Workers runtime
 - It fetches pictures and nothing else: `GET`, no body, default ports, public host names, every redirect checked again.
 - The picture server gets two fixed headers. Nothing from the inner request passes on.
 - Errors after the request is opened travel sealed. A picture that breaks off never gets its final chunk.
+- Domains and accounts belong to the deployment, never to the code.
 - No logs, no storage, no cache. Addresses of pictures appear in no error.
 - Private keys live in the folder of `cmd/rotate` and in the secrets of the platform, never in the repository. The signing key never leaves that folder.
 - On a server, the dialer refuses private, loopback, link-local and metadata addresses after the name is resolved. Workers do this themselves.
@@ -55,6 +58,7 @@ e2e            the whole chain in the Workers runtime
 
 - Standard `testing` and `node:test`; table tests, `t.Run` when setup differs.
 - No live network or real keys. Use `httptest` and fixed examples.
+- Test through `New` and whole exchanges. No test for a helper.
 - One visible behavior per test. A bug fix comes with the test that failed.
 - Use locks/channels for ordering tests, never sleeps.
 - A flaky test has a cause. Find it; do not rerun it.

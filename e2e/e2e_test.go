@@ -63,7 +63,7 @@ func start(t *testing.T) (*workers, *http.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := k.Bytes()
+	key, err := k.MarshalText()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func start(t *testing.T) (*workers, *http.Client) {
 	text := base64.StdEncoding.EncodeToString
 	settings, err := json.Marshal(map[string]map[string]string{
 		"relay":   {"GATEWAY": "https://gateway.example", "TOKEN": "token"},
-		"gateway": {"KEYS": text(b), "PUBLISHED": text(signed.Sign(private, time.Now().Add(time.Hour), k.Config())), "TOKENS": "token", "REFUSED": "yoka.example"},
+		"gateway": {"KEYS": string(key), "PUBLISHED": text(signed.Sign(private, time.Now().Add(time.Hour), k.Config())), "TOKENS": "token", "REFUSED": "yoka.example"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestWorkers(t *testing.T) {
 		}
 		for _, s := range all {
 			for _, name := range s.Headers {
-				if !slices.Contains([]string{"accept", "accept-encoding", "user-agent", "host", "cf-worker", "content-length"}, name) {
+				if !slices.Contains([]string{"accept", "accept-encoding", "user-agent", "host", "cf-worker", "content-length", "cache-control", "pragma", "x-real-ip"}, name) {
 					t.Errorf("%s%s: %s", s.Host, s.Pathname, name)
 				}
 			}

@@ -27,7 +27,7 @@ const png = "\x89PNG\x0D\x0A\x1A\x0A"
 
 type chain struct {
 	relay   string
-	gateway string
+	gateway http.Handler
 	asked   []*http.Request
 	limited string
 	root    ed25519.PublicKey
@@ -46,32 +46,44 @@ func start(t *testing.T, pictures http.HandlerFunc) *chain {
 	}}
 	t.Cleanup(web.CloseIdleConnections)
 
+	allow := func(_ context.Context, key string) bool { return key != c.limited }
+
+	settings, root := settings(t)
+	c.root = root
+	g, err := New(func(name string) string { return settings[name] }, web, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	behind := httptest.NewTLSServer(g)
+	t.Cleanup(behind.Close)
+	y, err := relay.New(func(name string) string {
+		return map[string]string{"GATEWAY": behind.URL, "TOKEN": "new"}[name]
+	}, behind.Client().Transport, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	front := httptest.NewServer(y)
+	t.Cleanup(front.Close)
+	c.relay, c.gateway = front.URL, g
+	return c
+}
+
+func settings(t *testing.T) (map[string]string, ed25519.PublicKey) {
+	t.Helper()
 	k, err := ohttp.NewKey(3, hpke.DHKEM(ecdh.X25519()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := k.Bytes()
+	text, err := k.MarshalText()
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, private, _ := ed25519.GenerateKey(nil)
-	c.root = root
-	settings := map[string]string{
-		"KEYS": base64.StdEncoding.EncodeToString(b), "TOKENS": "old,new", "REFUSED": "yoka.example",
-		"PUBLISHED": base64.StdEncoding.EncodeToString(signed.Sign(private, time.Now().Add(time.Hour), k.Config())),
-	}
-	g, err := Load(func(name string) string { return settings[name] })
+	root, private, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Web, g.Allow = web, func(_ context.Context, host string) bool { return host != c.limited }
-	behind := httptest.NewServer(g.Handler())
-	t.Cleanup(behind.Close)
-	y := &relay.Relay{Gateway: behind.URL, Token: "new", Web: http.DefaultTransport, Allow: func(context.Context, string) bool { return true }}
-	front := httptest.NewServer(y.Handler())
-	t.Cleanup(front.Close)
-	c.relay, c.gateway = front.URL, behind.URL
-	return c
+	published := base64.StdEncoding.EncodeToString(signed.Sign(private, time.Now().Add(time.Hour), k.Config()))
+	return map[string]string{"KEYS": string(text), "PUBLISHED": published, "TOKENS": "old,new", "REFUSED": "yoka.example"}, root
 }
 
 func (c *chain) web(t *testing.T) *http.Client {
@@ -102,7 +114,7 @@ func pictures(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 		io.WriteString(w, "<svg/>")
 	case "/most.png":
-		io.WriteString(w, png+strings.Repeat("x", Most-len(png)))
+		io.WriteString(w, png+strings.Repeat("x", most-len(png)))
 	case "/page":
 		w.Header().Set("Content-Type", "image/png")
 		io.WriteString(w, "<html></html>")
@@ -138,7 +150,7 @@ func TestPicture(t *testing.T) {
 		size   int
 	}{
 		"http://a.example/a.png": {200, "image/png", 8}, "http://a.example/a.svg": {200, "image/svg+xml", 6},
-		"http://a.example/most.png": {200, "image/png", Most}, "http://a.example/moved": {200, "image/png", 8},
+		"http://a.example/most.png": {200, "image/png", most}, "http://a.example/moved": {200, "image/png", 8},
 		"http://a.example/page": {415, "", 0}, "http://a.example/empty": {415, "", 0}, "http://a.example/large": {413, "", 0},
 		"http://a.example/none": {404, "", 0}, "http://a.example/gone": {404, "", 0}, "http://a.example/error": {502, "", 0},
 		"http://a.example/round": {502, "", 0}, "http://a.example/nowhere": {502, "", 0}, "http://a.example/inside": {403, "", 0},
@@ -195,7 +207,7 @@ func TestTooLargeOnTheWay(t *testing.T) {
 	c := start(t, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, png)
 		w.(http.Flusher).Flush()
-		w.Write(make([]byte, Most))
+		w.Write(make([]byte, most))
 	})
 	r, err := c.web(t).Get("http://a.example/a.png")
 	if err != nil {
@@ -207,31 +219,65 @@ func TestTooLargeOnTheWay(t *testing.T) {
 	}
 }
 
-func TestOnlyTheRelay(t *testing.T) {
-	c := start(t, pictures)
-	for token, want := range map[string]int{"": 404, "Bearer ": 404, "Bearer wrong": 404, "new": 404, "Bearer old": 200, "Bearer new": 200} {
-		q, _ := http.NewRequest("GET", c.gateway+"/keys", nil)
-		q.Header.Set("Authorization", token)
-		r, err := http.DefaultClient.Do(q)
-		if err != nil || r.StatusCode != want {
-			t.Errorf("%q: %v %v", token, r, err)
+func TestAddresses(t *testing.T) {
+	c := start(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, png) })
+	web := c.web(t)
+	for at, want := range map[string]int{
+		"http://a.example/": 200, "http://a.example:80/": 200, "http://A.Example./": 200, "http://my_images.a.example/": 200,
+		"http://xn--bcher-kva.example/": 200, "http://notyoka.example/": 200,
+		"http://a.example:8080/": 403, "http://a.example:443/": 403, "https://a.example:80/": 403,
+		"http://localhost/": 403, "http://intranet/": 403, "http://a.localhost/": 403, "http://printer.local/": 403, "http://metadata.google.internal/": 403,
+		"http://127.0.0.1/": 403, "http://127.1/": 403, "http://2130706433/": 403, "http://0x7f.0.0.0x1/": 403, "http://0x7f.1/": 403,
+		"http://1.2.3.4./": 403, "http://[::1]/": 403, "http://[::ffff:127.0.0.1]/": 403,
+		"http://yoka.example/": 403, "http://images.YOKA.example./": 403, "http://a..example/": 403, "http://-a.example/": 403,
+	} {
+		r, err := web.Get(at)
+		if err != nil {
+			t.Errorf("%s: %v", at, err)
+			continue
 		}
 		r.Body.Close()
+		if r.StatusCode != want {
+			t.Errorf("%s: %s", at, r.Status)
+		}
+	}
+}
+
+func TestOnlyTheRelay(t *testing.T) {
+	c := start(t, pictures)
+	for token, want := range map[string]int{"": 404, "new": 404, "Bearer ": 404, "Bearer wrong": 404, "Bearer old": 200, "Bearer new": 200} {
+		w, r := httptest.NewRecorder(), httptest.NewRequest("GET", "/keys", nil)
+		r.Header.Set("Authorization", token)
+		if c.gateway.ServeHTTP(w, r); w.Code != want {
+			t.Errorf("%q: %d", token, w.Code)
+		}
 	}
 }
 
 func TestBrokenRequests(t *testing.T) {
 	c := start(t, pictures)
-	for name, body := range map[string][]byte{"nothing": nil, "unknown key": make([]byte, 100), "too large": append([]byte{3, 0, 0x20, 0, 1, 0, 1}, bytes.Repeat([]byte{1}, 20<<10)...)} {
-		q, _ := http.NewRequest("POST", c.gateway, bytes.NewReader(body))
-		q.Header = http.Header{"Authorization": {"Bearer new"}, "Content-Type": {ohttp.RequestType}}
-		r, err := http.DefaultClient.Do(q)
-		if err != nil || r.StatusCode != http.StatusBadRequest {
-			t.Errorf("%s: %v %v", name, r, err)
+	for name, body := range map[string][]byte{"nothing": nil, "unknown key": make([]byte, 100), "too large": append([]byte{3, 0, 0x20, 0, 1, 0, 1}, make([]byte, 20<<10)...)} {
+		w, r := httptest.NewRecorder(), httptest.NewRequest("POST", "/", bytes.NewReader(body))
+		r.Header = http.Header{"Authorization": {"Bearer new"}, "Content-Type": {ohttp.RequestType}}
+		c.gateway.ServeHTTP(w, r)
+		if named := w.Header().Get("Content-Type") == "application/problem+json"; w.Code != 400 || named != (name == "unknown key") {
+			t.Errorf("%s: %d %v", name, w.Code, w.Header())
 		}
-		if named := r.Header.Get("Content-Type") == "application/problem+json"; named != (name == "unknown key") {
-			t.Errorf("%s: %v", name, r.Header)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	good, _ := settings(t)
+	other, _ := settings(t)
+	for name, c := range map[string]struct{ change, to, want string }{
+		"good": {}, "no tokens": {"TOKENS", "", "TOKENS"}, "no keys": {"KEYS", "", "none of KEYS"}, "damaged key": {"KEYS", "secret!", "number 1"},
+		"damaged list": {"PUBLISHED", "?", "PUBLISHED"}, "list of another key": {"PUBLISHED", other["PUBLISHED"], "none of KEYS"},
+	} {
+		settings := maps.Clone(good)
+		settings[c.change] = c.to
+		_, err := New(func(name string) string { return settings[name] }, nil, nil)
+		if (err == nil) != (c.want == "") || err != nil && (!strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret")) {
+			t.Errorf("%s: %v", name, err)
 		}
-		r.Body.Close()
 	}
 }

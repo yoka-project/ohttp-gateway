@@ -11,12 +11,11 @@ import (
 )
 
 func init() {
-	g, err := gateway.Load(os.Getenv)
+	h, err := gateway.New(os.Getenv, worker.Transport{}, worker.Allow)
 	if err != nil {
 		panic(err)
 	}
-	g.Web, g.Allow = worker.Transport{}, worker.Allow
-	worker.Serve(g.Handler())
+	worker.Serve(h)
 }
 
 func main() {}
