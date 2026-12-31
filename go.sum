@@ -1,7 +1,7 @@
-github.com/yoka-project/ohttp v0.0.81-0.20261231184659-c34c04d48c63 h1:SW2Yad1iDR+qDtuxtqL8qfWKcJ5Iw3Ic2BCXEM7D7VA=
-github.com/yoka-project/ohttp v0.0.81-0.20261231184659-c34c04d48c63/go.mod h1:q3lzNXifEZhClnEmQiwiSJgC1JCEgOc0lO7iGS7tDvU=
-github.com/yoka-project/ohttp-relay v0.0.0-20261231185058-d6ba993b8aaf h1:tpAr129tW0bmO59ozjtzu73zUOwUdkgohABtYpt3ExI=
-github.com/yoka-project/ohttp-relay v0.0.0-20261231185058-d6ba993b8aaf/go.mod h1:Vxyqjez2zMQDse/SDhN4u2efNC7Il7PGppZZQZXpHHQ=
+github.com/yoka-project/ohttp v0.1.0 h1:OQd+t7oJ/ZneR8uhcEHk1L9JYdQmmgnNK+3arP/xrZ4=
+github.com/yoka-project/ohttp v0.1.0/go.mod h1:q3lzNXifEZhClnEmQiwiSJgC1JCEgOc0lO7iGS7tDvU=
+github.com/yoka-project/ohttp-relay v0.1.0 h1:DxL9bnA3jQQiRpicNqarcI+jf6NJq7F5hGRpOTJnOTQ=
+github.com/yoka-project/ohttp-relay v0.1.0/go.mod h1:QCQX4d7Z0SJ+7EDMJ4kgV9AzrkZHcYu8BiV1ZvR+lDY=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=
 golang.org/x/net v0.65.0/go.mod h1:ZX1VKpGHFtZWlJzoohc4zR6CQMLvEsAdDFWxAOLWRwQ=
 golang.org/x/text v0.45.0 h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs=
