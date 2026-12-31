@@ -29,10 +29,10 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/download-artifact@v8
         with:
-          go-version-file: go.mod
-      - run: make dist
+          name: dist
+          path: dist
       - run: scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
       - run: test -s "$RUNNER_TEMP/notes.md"
       - uses: actions/attest@v4

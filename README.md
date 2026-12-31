@@ -188,6 +188,8 @@ make image
 
 The tag starts tests, the image, the GitHub release with the programs, and the deployment, in this order.
 
+Once, after the first image: make the [package](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings) public.
+
 ## License
 
 [Apache-2.0](LICENSE)

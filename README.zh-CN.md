@@ -188,6 +188,8 @@ make image
 
 标签依次触发测试、镜像、附带程序的 GitHub Release 和部署。
 
+第一个镜像推送后，把[镜像包](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings)设为公开，只需一次。
+
 ## 许可
 
 [Apache-2.0](LICENSE)
