@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml)
 
-Go 写的 Oblivious HTTP 网关，只取图片。接收 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 转来的密文请求。
+用 Go 编写的 Oblivious HTTP 网关，仅用于代取远程图片。接收来自 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 的密文请求，无法得知发起请求的客户端地址。
 
 [English](README.md) | 简体中文
+
+## 工作原理
 
 ```text
 客户端 ──密文──▶ 中继 ──密文──▶ 网关 ──▶ 图片服务器
@@ -15,159 +17,148 @@ Go 写的 Oblivious HTTP 网关，只取图片。接收 [ohttp-relay](https://gi
 | 客户端地址 | 看到 | 看不到 | 看不到 |
 | 图片和网址 | 看不到 | 看到 | 看到 |
 
-中继和网关由不同的运营方运行时才成立。
+上述隐私边界仅在中继与网关由不同运营方独立运行时成立。
 
-## 接口
+网关只抓取图片，不转发客户端的任何请求头，不写日志，也不做缓存或持久化存储。
 
-每个请求都要带 `Authorization: Bearer <令牌>`，否则返回 `404`。
+## HTTP 接口
 
-| | |
+所有请求必须携带与 `TOKENS` 中某一项匹配的 `Authorization: Bearer <令牌>`，未通过鉴权的请求一律返回 `404`。
+
+| 路径 | 行为 |
 |---|---|
-| `POST /` | `message/ohttp-chunked-req`，最大 16 KB，内层是 `GET` |
-| `GET /keys` | 签名的公钥列表，格式见 [ohttp/signed](https://github.com/yoka-project/ohttp/blob/main/docs/protocol.md#signed-keys) |
+| `POST /` | 接收 `message/ohttp-chunked-req`（最大 16 KB），内层仅允许无正文的 `GET` 请求 |
+| `GET /keys` | 返回签名的公钥列表（`application/vnd.yoka.signed-ohttp-keys`，格式见 [ohttp/signed](https://github.com/yoka-project/ohttp/blob/main/docs/protocol.md#signed-keys)） |
 
-加密的应答：
+加密应答（位于 OHTTP 响应流内）：
 
-| 状态 | |
+| 状态码 | 含义 |
 |---|---|
-| `200` | 图片，补齐到 32 KB 的整数倍 |
-| `403` | 不是 `GET`、带正文，或网址不允许 |
-| `404` | 服务器返回 `404` 或 `410` |
-| `413` | 超过 5 MB |
-| `415` | 不是图片 |
-| `429` | 对一个主机 60 秒内超过 600 次 |
-| `502` | 其他失败 |
+| `200` | 图片内容，按 32 KB 的整数倍补齐 |
+| `403` | 内层不是 `GET`、携带请求体，或目标网址不被允许 |
+| `404` | 图片服务器返回 `404` 或 `410` |
+| `413` | 图片超过 5 MB |
+| `415` | 响应为空或不是图片 |
+| `429` | 针对同一图片主机在 60 秒内超过 600 次请求 |
+| `502` | 其他上游失败或跳转异常 |
 
-图片中途断开或超过 5 MB 时，不发送最后一块。
+若图片在传输中途断开或体积超过 5 MB，网关会直接截断响应而不发送最后一块。
 
-不加密的应答：消息损坏返回 `400`；密钥不认识返回 `400` 和 `ohttp-key`；类型不对返回 `415`。
+明文应答：密文消息损坏返回 `400`；密钥不认识返回 `400` 及 `ohttp-key`（`application/problem+json`）；外层类型不对返回 `415`；中继令牌缺失或错误返回 `404`。
 
-## 规则
+## 抓取规则与安全边界
 
-| | |
+| 维度 | 规则 |
 |---|---|
-| 网址 | `http` 的 80 端口、`https` 的 443 端口，公开的主机名 |
-| 拒绝 | IP 地址、用户名、`internal`、`local`、`localhost`、`REFUSED`，以及它们的子域名 |
-| 跳转 | 最多 5 次，每次重新检查 |
-| 发给服务器的头 | `User-Agent: Mozilla/5.0`、`Accept: image/*` |
-| 留存 | 不写日志，不缓存，不保存 |
+| 允许网址 | `http`（80 端口）、`https`（443 端口），公开的含点主机名 |
+| 拒绝目标 | IP 字面量、带用户名的 URL、`internal`、`local`、`localhost`、`REFUSED` 及其全部子域名 |
+| 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（服务器使用 `server.PublicWeb`，Workers 使用 `global_fetch_strictly_public`） |
+| 重定向 | 最多 5 次；每次跳转清除 `Referer`，并重新校验目标主机与限流 |
+| 上游请求头 | 仅发送 `User-Agent: Mozilla/5.0` 和 `Accept: image/*` |
+| 数据留存 | 不写日志、不缓存、不存储 |
 
 ## 配置
 
-| 名称 | 类型 | |
+| 名称 | 类型 | 说明 |
 |---|---|---|
-| `KEYS` | Secret | 私钥，最多两把，逗号隔开 |
-| `PUBLISHED` | Secret | 签名的公钥列表 |
-| `TOKENS` | Secret | 中继的令牌，逗号隔开 |
-| `REFUSED` | 变量 | 不访问的域名，逗号隔开；至少包含中继和网关的域名 |
+| `KEYS` | Secret | OHTTP 私钥，逗号分隔（轮换期间最多两把） |
+| `PUBLISHED` | Secret | Base64 编码的签名公钥列表 |
+| `TOKENS` | Secret | 允许接入的中继令牌，逗号分隔 |
+| `REFUSED` | 变量 | 禁止抓取的域名，逗号分隔（至少包含中继与网关自身域名） |
 
-内容损坏，或 `PUBLISHED` 与 `KEYS` 对不上时不启动。
+仅程序与 Docker 模式支持的参数：
 
-## 运行
+| 参数 | 环境变量 | 说明 |
+|---|---|---|
+| `-listen` | `LISTEN` | 监听地址（默认 `127.0.0.1:8080`，Docker 镜像内默认 `:8080`） |
+| `-env` | | `NAME=value` 配置文件（环境变量优先级高于文件） |
+| `-version` | | 输出版本并退出 |
 
-先在有备份的目录里生成密钥：
+若 `TOKENS` 为空、密钥或 `PUBLISHED` 损坏，或 `PUBLISHED` 与 `KEYS` 中任意私钥不匹配，网关会拒绝启动。
+
+## 快速开始
+
+### 1. 生成密钥
+
+在可信且有备份的本地机器上执行（不要把 `root` 签名私钥上传到服务器或代码仓库）：
 
 ```sh
 ohttp-gateway rotate ~/ohttp-keys
 ```
 
-`root` 是客户端信任的公钥。
+该命令会生成 `root`（签名私钥种子）、`keys` 和 `published`，并在终端打印客户端信任的 `root` 公钥。
 
-`gateway.env` 每行一个 `名称=值`。环境变量优先。
+### 2. 启动网关
 
-程序支持 Linux、macOS、Windows 的 `amd64` 和 `arm64`，从 [Releases](https://github.com/yoka-project/ohttp-gateway/releases) 下载：
+#### 二进制程序
+
+[Releases](https://github.com/yoka-project/ohttp-gateway/releases) 提供 Linux、macOS 和 Windows（`amd64`、`arm64`）的独立可执行文件及压缩包：
 
 ```sh
-curl -L https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64.tar.gz | tar -xz ohttp-gateway
+curl -fL https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64 -o ohttp-gateway
+chmod +x ohttp-gateway
 ./ohttp-gateway -env gateway.env -listen 127.0.0.1:8080
 ```
 
-用 Go 安装：
+或使用 Go（1.27+）安装：
 
 ```sh
 go install github.com/yoka-project/ohttp-gateway/cmd/ohttp-gateway@latest
 ```
 
-Docker：
+#### Docker
 
 ```sh
 docker run --env-file gateway.env -p 127.0.0.1:8080:8080 ghcr.io/yoka-project/ohttp-gateway
 ```
 
-| 镜像标签 | |
+| 镜像标签 | 来源 |
 |---|---|
-| `latest`、`0.1`、`0.1.0` | 正式版本 |
+| `latest`、`0.1`、`0.1.0` | 正式发布版本 |
 | `edge` | `main` 分支 |
 
-| 参数 | 名称 | |
-|---|---|---|
-| `-listen` | `LISTEN` | 监听地址，默认 `127.0.0.1:8080`，镜像内为 `:8080` |
-| `-env` | | 配置文件 |
-| `-version` | | |
-
-程序只提供 HTTP，证书由前面的反向代理负责。
-
-核对下载文件和镜像的来源：
+#### 验证构建来源
 
 ```sh
-gh attestation verify ohttp-gateway-linux-amd64.tar.gz --repo yoka-project/ohttp-gateway
+gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-图片直接获取，不走代理。域名解析后，拒绝内网、回环、链路本地和保留地址。
+#### Cloudflare Workers
 
-## 部署到 Cloudflare Workers
+需要 Workers Paid 套餐：
 
-需要 Workers Paid 套餐。
+```sh
+cd cmd/worker
+npx wrangler secret put KEYS < ~/ohttp-keys/keys
+npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
+openssl rand -base64 32 | npx wrangler secret put TOKENS
+cd ../..
+make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
+make probe DOMAIN=gateway.example
+```
 
-1. 生成密钥：`ohttp-gateway rotate ~/ohttp-keys`
+## 密钥轮换周期
 
-2. 写入 Secret，只需一次：
+加密套件：`DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。签名公钥列表有效期为 120 天，建议每 90 天轮换一次：
 
-   ```sh
-   cd cmd/worker
-   npx wrangler secret put KEYS < ~/ohttp-keys/keys
-   npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
-   openssl rand -base64 32 | npx wrangler secret put TOKENS
-   ```
+1. 执行 `ohttp-gateway rotate ~/ohttp-keys`
+2. 先用 `~/ohttp-keys/keys` 更新 `KEYS`，等待几分钟生效后，再用 `~/ohttp-keys/published` 更新 `PUBLISHED`
+3. 7 天后执行 `ohttp-gateway retire ~/ohttp-keys`，再次更新 `KEYS`
 
-3. 部署：
+## 部署指南
 
-   ```sh
-   make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
-   make probe DOMAIN=gateway.example
-   ```
+完整的生产部署文档见 [部署指南](docs/deploy.zh-CN.md)（[English](docs/deploy.md)）：
 
-4. 确认收不到客户端地址。`cf-connecting-ip` 不能是你的 IP：
-
-   ```sh
-   npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
-   ```
-
-设置 `DOMAIN` 后，每次发版时 GitHub Actions 执行第 3 步。变量放在仓库，Secret 放在 `production` 环境：
-
-| 名称 | 类型 | |
-|---|---|---|
-| `DOMAIN` | 变量 | 网关的自定义域名 |
-| `REFUSED` | 变量 | 同上 |
-| `CLOUDFLARE_ACCOUNT_ID` | Secret | |
-| `CLOUDFLARE_API_TOKEN` | Secret | 模板 **Edit Cloudflare Workers** |
-
-回退：用旧标签运行 **Deploy** 流水线。
-
-## 密钥
-
-`DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。公钥列表有效 120 天，每 90 天更换。
-
-1. `ohttp-gateway rotate ~/ohttp-keys`
-2. 用文件 `keys` 更新 `KEYS`，等几分钟，再用文件 `published` 更新 `PUBLISHED`。
-3. 7 天后运行 `ohttp-gateway retire ~/ohttp-keys`，再更新 `KEYS`。
-
-目录里的 `root` 是签名私钥，不放进仓库，也不放到服务器上。
+- 密钥生成与 `root` 签名私钥的安全保管
+- Cloudflare Workers（手动 `wrangler`、GitHub Actions 自动部署及隐私自检）
+- Linux 服务器部署（`systemd` + Caddy / Nginx 反向代理）
+- Docker 与 Docker Compose
+- 密钥轮换、令牌轮换、部署验证与故障排查
 
 ## 作为库使用
 
-`gateway.New` 返回 `http.Handler`，由 [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) 或 [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) 运行。在服务器上，传输用 `server.PublicWeb()`。
+`gateway.New` 返回标准 `http.Handler`，由 [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md)（搭配 `server.PublicWeb()`）或 [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) 承载运行。
 
 ## 开发
 
@@ -179,16 +170,16 @@ make dist
 make image
 ```
 
-`make e2e` 在 Workers 运行时里跑客户端、中继、网关和图片服务器。
+`make e2e` 在 Workers 运行时（`miniflare`）中运行完整的客户端、中继、网关与测试图片服务器。
 
 ## 发版
 
-1. 在 [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased` 下写说明。
-2. `make release`；不兼容的改动和新功能用 `make release BUMP=minor`。
+1. 在 [CHANGELOG.md](CHANGELOG.md) 的 `## Unreleased` 下补充变更说明。
+2. 运行 `make release`（新增功能或不兼容变更使用 `make release BUMP=minor`）。
 
-标签依次触发测试、镜像、附带程序的 GitHub Release 和部署。
+推送标签后将依次触发单元测试、端到端测试、镜像构建、带来源证明的 GitHub Release 以及 Workers 部署（需配置 `DOMAIN`）。
 
-第一个镜像推送后，把[镜像包](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings)设为公开，只需一次。
+首次推送镜像后，需前往[容器包设置](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings)将其设为公开（仅需一次）。
 
 ## 许可
 

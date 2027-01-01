@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml)
 
-Oblivious HTTP gateway in Go that fetches pictures. Receives sealed requests from [ohttp-relay](https://github.com/yoka-project/ohttp-relay).
+Oblivious HTTP gateway in Go that opens sealed requests from [ohttp-relay](https://github.com/yoka-project/ohttp-relay) and fetches remote images without learning who asked.
 
 English | [简体中文](README.zh-CN.md)
+
+## How It Works
 
 ```text
 client ──sealed──▶ relay ──sealed──▶ gateway ──▶ picture server
@@ -13,161 +15,150 @@ client ──sealed──▶ relay ──sealed──▶ gateway ──▶ pictu
 | | Relay | Gateway | Picture server |
 |---|---|---|---|
 | Client address | yes | no | no |
-| Picture and its address | no | yes | yes |
+| Picture and URL | no | yes | yes |
 
-This holds only while different operators run relay and gateway.
+This separation holds only when different operators run the relay and the gateway.
 
-## HTTP
+The gateway fetches images only, forwards no client headers, and keeps no logs, cache, or storage.
 
-Every request needs `Authorization: Bearer <token>`; without it the answer is `404`.
+## HTTP Interface
 
-| | |
+Every request requires `Authorization: Bearer <token>` matching an entry in `TOKENS`; unauthenticated requests receive `404`.
+
+| Endpoint | Behavior |
 |---|---|
-| `POST /` | `message/ohttp-chunked-req`, at most 16 KB, with a `GET` inside |
-| `GET /keys` | Signed key list, see [ohttp/signed](https://github.com/yoka-project/ohttp/blob/main/docs/protocol.md#signed-keys) |
+| `POST /` | Accepts `message/ohttp-chunked-req` up to 16 KB containing an inner `GET` request with no body |
+| `GET /keys` | Returns the signed key list (`application/vnd.yoka.signed-ohttp-keys`, see [ohttp/signed](https://github.com/yoka-project/ohttp/blob/main/docs/protocol.md#signed-keys)) |
 
-Sealed answers:
+Sealed responses (returned inside the OHTTP stream):
 
-| Status | |
+| Status | Meaning |
 |---|---|
-| `200` | The picture, padded to a multiple of 32 KB |
-| `403` | Not a `GET`, with a body, or an address that is not allowed |
-| `404` | `404` or `410` from the server |
-| `413` | Above 5 MB |
-| `415` | Not a picture |
-| `429` | More than 600 requests in 60 s to one host |
-| `502` | Any other failure |
+| `200` | Image body, padded to a multiple of 32 KB |
+| `403` | Inner request is not `GET`, has a body, or targets a disallowed URL |
+| `404` | Picture server returned `404` or `410` |
+| `413` | Image exceeds 5 MB |
+| `415` | Response is empty or not an image |
+| `429` | More than 600 requests in 60 s to one picture host |
+| `502` | Any other upstream failure or redirect error |
 
-A picture that breaks off or grows above 5 MB ends without its last chunk.
+If an image stream breaks mid-transfer or grows past 5 MB, the gateway terminates the response without its final chunk.
 
-Open answers: `400` for broken messages, `400` with `ohttp-key` for unknown keys, `415` for other content types.
+Unsealed responses: `400` for malformed OHTTP messages, `400` with `ohttp-key` (`application/problem+json`) for unknown keys, `415` for other outer content types, and `404` for missing or invalid relay tokens.
 
-## Rules
+## Fetch Rules & Safety
 
-| | |
+| Policy | Rule |
 |---|---|
-| Addresses | `http` on 80, `https` on 443, public host names |
-| Refused | IP addresses, user names, `internal`, `local`, `localhost`, `REFUSED`, and everything below them |
-| Redirects | At most 5, each checked again |
-| Sent to the server | `User-Agent: Mozilla/5.0`, `Accept: image/*` |
-| Kept | No logs, no cache, no storage |
+| Allowed URLs | `http` on port 80, `https` on port 443, public dotted host names |
+| Refused targets | IP literals, userinfo, `internal`, `local`, `localhost`, `REFUSED`, and any subdomain of them |
+| Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on servers, `global_fetch_strictly_public` on Workers) |
+| Redirects | At most 5 hops; `Referer` stripped and host/rate limits re-checked on every hop |
+| Outbound headers | `User-Agent: Mozilla/5.0`, `Accept: image/*` only |
+| Retention | No logs, no cache, no storage |
 
 ## Configuration
 
-| Name | Kind | |
+| Name | Kind | Description |
 |---|---|---|
-| `KEYS` | secret | Private keys, at most two, separated by commas |
-| `PUBLISHED` | secret | Signed key list |
-| `TOKENS` | secret | Tokens of relays, separated by commas |
-| `REFUSED` | variable | Domains never fetched, separated by commas: at least those of relay and gateway |
+| `KEYS` | secret | Private OHTTP keys, comma-separated (at most two during rotation) |
+| `PUBLISHED` | secret | Base64-encoded signed key list |
+| `TOKENS` | secret | Shared relay bearer tokens, comma-separated |
+| `REFUSED` | variable | Domains never fetched, comma-separated (at least your relay and gateway domains) |
 
-The gateway does not start when a value is damaged or `PUBLISHED` names none of `KEYS`.
+Server binary and Docker only:
 
-## Run
+| Flag | Env | Description |
+|---|---|---|
+| `-listen` | `LISTEN` | Listen address (default `127.0.0.1:8080`; `:8080` in Docker) |
+| `-env` | | Config file with `NAME=value` lines (environment variables override file values) |
+| `-version` | | Print version and exit |
 
-Make the keys first, in a folder that is backed up:
+The gateway refuses to start if `TOKENS` is empty, any key or `PUBLISHED` is malformed, or `PUBLISHED` does not match any key in `KEYS`.
+
+## Quick Start
+
+### 1. Generate keys
+
+Run on a trusted, backed-up machine (keep the `root` signing key off the gateway server and out of version control):
 
 ```sh
 ohttp-gateway rotate ~/ohttp-keys
 ```
 
-`root` is the public key clients trust.
+This creates `root` (private signing seed), `keys`, and `published`, and prints the public `root` key that clients trust.
 
-`gateway.env` holds the configuration as `NAME=value` lines. Variables of the environment win.
+### 2. Run the gateway
 
-Program for Linux, macOS and Windows, `amd64` and `arm64`, from the [releases](https://github.com/yoka-project/ohttp-gateway/releases):
+#### Binary
+
+Prebuilt standalone binaries and archives for Linux, macOS, and Windows (`amd64`, `arm64`) are published on [Releases](https://github.com/yoka-project/ohttp-gateway/releases):
 
 ```sh
-curl -L https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64.tar.gz | tar -xz ohttp-gateway
+curl -fL https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64 -o ohttp-gateway
+chmod +x ohttp-gateway
 ./ohttp-gateway -env gateway.env -listen 127.0.0.1:8080
 ```
 
-With Go:
+Or install with Go (1.27+):
 
 ```sh
 go install github.com/yoka-project/ohttp-gateway/cmd/ohttp-gateway@latest
 ```
 
-Docker:
+#### Docker
 
 ```sh
 docker run --env-file gateway.env -p 127.0.0.1:8080:8080 ghcr.io/yoka-project/ohttp-gateway
 ```
 
-| Image | |
+| Image tag | Source |
 |---|---|
 | `latest`, `0.1`, `0.1.0` | Releases |
-| `edge` | `main` |
+| `edge` | `main` branch |
 
-| Flag | Name | |
-|---|---|---|
-| `-listen` | `LISTEN` | Address, default `127.0.0.1:8080`; `:8080` in the image |
-| `-env` | | Configuration file |
-| `-version` | | |
-
-The program speaks HTTP. A proxy in front of it holds the certificate.
-
-Check where a download or an image comes from:
+#### Verify provenance
 
 ```sh
-gh attestation verify ohttp-gateway-linux-amd64.tar.gz --repo yoka-project/ohttp-gateway
+gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-Pictures are fetched directly, never through a proxy. Addresses that are private, loopback, link-local or reserved are refused after the name is resolved.
+#### Cloudflare Workers
 
-## Deploy to Cloudflare Workers
+Requires a Workers Paid plan:
 
-Needs a Workers Paid plan.
+```sh
+cd cmd/worker
+npx wrangler secret put KEYS < ~/ohttp-keys/keys
+npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
+openssl rand -base64 32 | npx wrangler secret put TOKENS
+cd ../..
+make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
+make probe DOMAIN=gateway.example
+```
 
-1. Make the keys: `ohttp-gateway rotate ~/ohttp-keys`
+## Key Lifecycle
 
-2. Set the secrets once:
-
-   ```sh
-   cd cmd/worker
-   npx wrangler secret put KEYS < ~/ohttp-keys/keys
-   npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
-   openssl rand -base64 32 | npx wrangler secret put TOKENS
-   ```
-
-3. Deploy:
-
-   ```sh
-   make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
-   make probe DOMAIN=gateway.example
-   ```
-
-4. Check that the address of the client does not arrive. `cf-connecting-ip` must not be yours:
-
-   ```sh
-   npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
-   ```
-
-GitHub Actions does step 3 for every release once `DOMAIN` is set. Variables belong to the repository, secrets to the environment `production`:
-
-| Name | Kind | |
-|---|---|---|
-| `DOMAIN` | variable | Custom domain of the gateway |
-| `REFUSED` | variable | As above |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | |
-| `CLOUDFLARE_API_TOKEN` | secret | Template **Edit Cloudflare Workers** |
-
-Roll back: run the workflow **Deploy** with an earlier tag.
-
-## Keys
-
-`DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. The list is valid for 120 days; change it every 90.
+Algorithm suite: `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. Signed key lists expire after 120 days; rotate every 90 days:
 
 1. `ohttp-gateway rotate ~/ohttp-keys`
-2. Set `KEYS` from the file `keys`, wait some minutes, set `PUBLISHED` from the file `published`.
-3. After 7 days: `ohttp-gateway retire ~/ohttp-keys`, set `KEYS`.
+2. Update `KEYS` from `~/ohttp-keys/keys`, wait a few minutes for rollout, then update `PUBLISHED` from `~/ohttp-keys/published`.
+3. After 7 days, run `ohttp-gateway retire ~/ohttp-keys` and update `KEYS` again.
 
-The folder holds `root`, the signing key. It belongs neither in a repository nor on the server.
+## Deployment
+
+See the full [Deployment Guide](docs/deploy.md) ([简体中文](docs/deploy.zh-CN.md)) for production setup:
+
+- Key generation and safe handling of the `root` signing key
+- Cloudflare Workers (manual `wrangler`, GitHub Actions CI/CD, and privacy check)
+- Self-hosted Linux server with `systemd` and Caddy / Nginx reverse proxy
+- Docker and Docker Compose
+- Key rotation, token rotation, verification, and troubleshooting
 
 ## Library
 
-`gateway.New` returns an `http.Handler`; [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) and [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) run it. On a server its transport is `server.PublicWeb()`.
+`gateway.New` returns an `http.Handler`. [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) (with `server.PublicWeb()`) and [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) run it on servers and Cloudflare Workers.
 
 ## Development
 
@@ -179,16 +170,16 @@ make dist
 make image
 ```
 
-`make e2e` runs client, relay, gateway and a picture server in the Workers runtime.
+`make e2e` runs client, relay, gateway, and a test picture server inside the Workers runtime (`miniflare`).
 
 ## Release
 
-1. Add the notes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
-2. `make release`, or `make release BUMP=minor` for breaking changes and features.
+1. Add release notes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md).
+2. Run `make release` (or `make release BUMP=minor` for new features or breaking changes).
 
-The tag starts tests, the image, the GitHub release with the programs, and the deployment, in this order.
+Pushing the tag triggers CI tests, e2e tests, the container image, the GitHub Release with attested binaries, and Workers deployment (when `DOMAIN` is configured).
 
-Once, after the first image: make the [package](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings) public.
+After the first image push, set the [container package](https://github.com/orgs/yoka-project/packages/container/ohttp-gateway/settings) visibility to public once.
 
 ## License
 
