@@ -13,9 +13,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp
 
 On Cloudflare, open **Logs → Live** of the Worker and send a request through the relay. `cf-connecting-ip` must not be your address.
 
-## Rotate the keys every 90 days
+## Replace the keys
 
-Keep this order. The published list expires after 120 days.
+Only when `KEYS` may have leaked. Keep this order.
 
 1. Make a new key:
 
@@ -35,7 +35,7 @@ Keep this order. The published list expires after 120 days.
    npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
    ```
 
-4. After 7 days, remove the old key and update `KEYS` again:
+4. After a day, remove the old key and update `KEYS` again:
 
    ```sh
    ohttp-gateway retire ~/ohttp-keys
@@ -60,7 +60,7 @@ On other platforms, change the same settings and restart.
 | `gateway: PUBLISHED is not base64` | Truncated or quoted `PUBLISHED` | Copy the single-line Base64 from `~/ohttp-keys/published`. |
 | `gateway: PUBLISHED names none of KEYS` | `PUBLISHED` updated before `KEYS` or mismatched rotation | Update `KEYS` first, then `PUBLISHED`. |
 | Every request returns `404` | Token mismatch or proxy stripped `Authorization` | Match gateway `TOKENS` with relay `TOKEN` and verify proxy passes `Authorization`. |
-| Client rejects `/keys` signature or reports expired | Wrong `root` public key or 120-day expiry reached | Use the terminal-printed `root` public key (not `~/ohttp-keys/root` file) and rotate keys before `until`. |
+| Client rejects the `/keys` signature | Wrong `root` public key | Use the `root` line printed by `rotate`, not the file `~/ohttp-keys/root`. |
 | Valid image returns sealed `403` | IP literal, non-standard port, or matched `REFUSED` / `local` / `internal` / `localhost` | Check `REFUSED` (never put a TLD like `com`). |
 | Valid image returns sealed `502` | Upstream failure, >5 redirects, or DNS resolved to private/reserved IP | Verify upstream reachability and public DNS resolution. |
 | Returns sealed `415` | Upstream returned HTML, empty body, or non-image content | Verify the URL actually returns an `image/*` payload. |

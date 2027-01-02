@@ -17,8 +17,6 @@ import (
 	"github.com/yoka-project/ohttp/signed"
 )
 
-const days = 120
-
 type folder string
 
 func (f folder) rotate() error {
@@ -53,11 +51,11 @@ func (f folder) rotate() error {
 	if err := f.write("keys", strings.TrimSuffix(string(text)+","+current, ",")); err != nil {
 		return err
 	}
-	until := time.Now().AddDate(0, 0, days)
-	if err := f.write("published", base64.StdEncoding.EncodeToString(signed.Sign(root, until, k.Config()))); err != nil {
+	never := time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC)
+	if err := f.write("published", base64.StdEncoding.EncodeToString(signed.Sign(root, never, k.Config()))); err != nil {
 		return err
 	}
-	fmt.Printf("key   %d\nuntil %s\nroot  %s\n", id, until.Format(time.DateOnly), base64.StdEncoding.EncodeToString(root.Public().(ed25519.PublicKey)))
+	fmt.Printf("key   %d\nroot  %s\n", id, base64.StdEncoding.EncodeToString(root.Public().(ed25519.PublicKey)))
 	return nil
 }
 

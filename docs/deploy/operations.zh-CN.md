@@ -13,9 +13,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp
 
 在 Cloudflare 打开 Worker 的 **Logs → Live**，通过中继发一次请求。`cf-connecting-ip` 不能是你的 IP。
 
-## 每 90 天轮换密钥
+## 更换密钥
 
-按顺序操作。公钥列表 120 天后过期。
+只在怀疑 `KEYS` 泄露时操作，按顺序进行。
 
 1. 生成新密钥：
 
@@ -35,7 +35,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp
    npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
    ```
 
-4. 7 天后移除旧密钥，再次更新 `KEYS`：
+4. 一天后移除旧密钥，再次更新 `KEYS`：
 
    ```sh
    ohttp-gateway retire ~/ohttp-keys
@@ -60,7 +60,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp
 | `gateway: PUBLISHED is not base64` | `PUBLISHED` 被截断、折行或加引号 | 从 `~/ohttp-keys/published` 复制单行完整 Base64。 |
 | `gateway: PUBLISHED names none of KEYS` | 颠倒了 `KEYS` 与 `PUBLISHED` 更新顺序 | 先更新 `KEYS`，再更新 `PUBLISHED`。 |
 | 所有请求返回 `404` | 令牌不匹配或代理剥离了 `Authorization` 头 | 核对两端令牌，确认代理透传 `Authorization`。 |
-| 客户端校验 `/keys` 签名失败或提示过期 | 填错 `root` 公钥或超过 120 天有效期 | 客户端应填 `rotate` 终端打印的 `root` 公钥（非 `~/ohttp-keys/root` 文件），到期前轮换密钥。 |
+| 客户端校验 `/keys` 签名失败 | 填错 `root` 公钥 | 填 `rotate` 打印的 `root`，不是 `~/ohttp-keys/root` 文件。 |
 | 正常图片返回加密 `403` | 目标是 IP、非标准端口或命中 `REFUSED` / `local` / `internal` / `localhost` | 检查 `REFUSED`（不要填入顶级域名如 `com`）。 |
 | 返回加密 `502` | 上游不可达、超过 5 跳重定向或 DNS 解析到内网/保留 IP | 检查目标连通性与公网 DNS 解析。 |
 | 返回加密 `415` | 目标返回 HTML、空响应或非图片类型 | 检查链接实际返回内容是否为合法图片。 |

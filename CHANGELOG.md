@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `ohttp-gateway rotate` signs key lists that do not expire; they expired after 120 days.
+
+### 简体中文
+
+- `ohttp-gateway rotate` 签名的公钥列表不再过期；此前 120 天后过期。
+
 ## 0.2.0 (2027-01-02)
 
 - Refuses the domains in `REFUSED` in any case; names with capital letters were not refused before.

@@ -135,11 +135,11 @@ The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cl
 
 ## Key Lifecycle
 
-Algorithm suite: `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. Signed key lists expire after 120 days; rotate every 90 days:
+Algorithm suite: `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. Signed key lists do not expire. Replace the keys when `KEYS` may have leaked:
 
 1. `ohttp-gateway rotate ~/ohttp-keys`
 2. Update `KEYS` from `~/ohttp-keys/keys`, wait a few minutes for rollout, then update `PUBLISHED` from `~/ohttp-keys/published`.
-3. After 7 days, run `ohttp-gateway retire ~/ohttp-keys` and update `KEYS` again.
+3. After a day, run `ohttp-gateway retire ~/ohttp-keys` and update `KEYS` again.
 
 ## Deployment
 
@@ -147,7 +147,7 @@ See the full [Deployment Guides](docs/deploy/README.md) ([简体中文](docs/dep
 
 - Serverless (TypeScript): [Cloudflare Workers](docs/deploy/cloudflare.md), [Vercel](docs/deploy/vercel.md), [AWS Lambda](docs/deploy/aws-lambda.md)
 - Containers & Servers (Go): [Koyeb](docs/deploy/koyeb.md), [Google Cloud Run](docs/deploy/cloud-run.md), [Render](docs/deploy/render.md), [Docker](docs/deploy/docker.md), [Linux VPS](docs/deploy/linux.md)
-- [Verification, Key Rotation, Token Rotation & Troubleshooting](docs/deploy/operations.md)
+- [Verification, Replacing Keys and Tokens & Troubleshooting](docs/deploy/operations.md)
 
 ## Implementations & Layout
 

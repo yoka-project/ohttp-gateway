@@ -133,13 +133,13 @@ gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yok
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
 [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=)
 
-## 密钥轮换周期
+## 更换密钥
 
-加密套件：`DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。签名公钥列表有效期为 120 天，建议每 90 天轮换一次：
+加密套件：`DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。签名公钥列表不会过期。怀疑 `KEYS` 泄露时更换：
 
 1. 执行 `ohttp-gateway rotate ~/ohttp-keys`
 2. 先用 `~/ohttp-keys/keys` 更新 `KEYS`，等待几分钟生效后，再用 `~/ohttp-keys/published` 更新 `PUBLISHED`
-3. 7 天后执行 `ohttp-gateway retire ~/ohttp-keys`，再次更新 `KEYS`
+3. 一天后执行 `ohttp-gateway retire ~/ohttp-keys`，再次更新 `KEYS`
 
 ## 部署指南
 
@@ -147,7 +147,7 @@ gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yok
 
 - Serverless（TypeScript）：[Cloudflare Workers](docs/deploy/cloudflare.zh-CN.md)、[Vercel](docs/deploy/vercel.zh-CN.md)、[AWS Lambda](docs/deploy/aws-lambda.zh-CN.md)
 - 容器与服务器（Go）：[Koyeb](docs/deploy/koyeb.zh-CN.md)、[Google Cloud Run](docs/deploy/cloud-run.zh-CN.md)、[Render](docs/deploy/render.zh-CN.md)、[Docker](docs/deploy/docker.zh-CN.md)、[Linux 服务器](docs/deploy/linux.zh-CN.md)
-- [部署验证、90 天密钥轮换、令牌轮换与故障排查](docs/deploy/operations.zh-CN.md)
+- [部署验证、更换密钥、更换令牌与故障排查](docs/deploy/operations.zh-CN.md)
 
 ## 多语言实现与目录结构
 
