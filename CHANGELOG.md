@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 (2027-01-02)
+
 - `ohttp-gateway rotate` signs key lists that do not expire; they expired after 120 days.
 
 ### 简体中文
