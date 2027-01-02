@@ -1,0 +1,8 @@
+gateway.example {
+	log {
+		output discard
+	}
+	reverse_proxy gateway:8080 {
+		flush_interval -1
+	}
+}

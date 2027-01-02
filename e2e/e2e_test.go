@@ -38,10 +38,11 @@ type seen struct {
 	Headers  []string `json:"headers"`
 }
 
-func run(t *testing.T, env []string, name string, args ...string) string {
+func run(t *testing.T, dir string, name string, args ...string) string {
 	t.Helper()
 	c := exec.Command(name, args...)
-	c.Env, c.Stderr = append(os.Environ(), env...), os.Stderr
+	c.Dir = dir
+	c.Stderr = os.Stderr
 	out, err := c.Output()
 	if err != nil {
 		t.Fatalf("%s %v: %v", name, args, err)
@@ -52,13 +53,28 @@ func run(t *testing.T, env []string, name string, args ...string) string {
 func start(t *testing.T) (*workers, *http.Client) {
 	t.Helper()
 	folder := t.TempDir()
-	for name, from := range map[string]string{"relay": "github.com/yoka-project/ohttp-relay/cmd/worker", "gateway": "github.com/yoka-project/ohttp-gateway/cmd/worker"} {
-		run(t, []string{"GOOS=wasip1", "GOARCH=wasm"}, "go", "build", "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(folder, name+".wasm"), from)
-	}
-	bridge, err := os.ReadFile(filepath.Join(run(t, nil, "go", "list", "-f", "{{.Dir}}", "github.com/yoka-project/ohttp"), "worker", "worker.mjs"))
+
+	gatewayRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
+	relayRoot := os.Getenv("RELAY_DIR")
+	if relayRoot == "" {
+		relayRoot = run(t, gatewayRoot, "go", "list", "-m", "-f", "{{.Dir}}", "github.com/yoka-project/ohttp-relay")
+	}
+
+	for name, repoRoot := range map[string]string{"relay": relayRoot, "gateway": gatewayRoot} {
+		tsDir := filepath.Join(repoRoot, "ts")
+		run(t, tsDir, "npm", "run", "build")
+		bundle, err := os.ReadFile(filepath.Join(tsDir, "dist", "cloudflare", "index.js"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name+".mjs"), bundle, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	k, err := ohttp.NewKey(1, hpke.DHKEM(ecdh.X25519()))
 	if err != nil {
 		t.Fatal(err)
@@ -76,11 +92,10 @@ func start(t *testing.T) (*workers, *http.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, b := range map[string][]byte{"worker.mjs": bridge, "settings.json": settings} {
-		if err := os.WriteFile(filepath.Join(folder, name), b, 0o600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(folder, "settings.json"), settings, 0o600); err != nil {
+		t.Fatal(err)
 	}
+
 	c := exec.Command("node", "workers.mjs", folder)
 	c.Stderr = os.Stderr
 	in, _ := c.StdinPipe()

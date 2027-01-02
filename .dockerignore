@@ -1,6 +1,11 @@
+.git
 **/*.wasm
 **/node_modules
 **/.wrangler
 **/.dev.vars
 *.env
 dist
+docs
+deploy
+ts
+e2e

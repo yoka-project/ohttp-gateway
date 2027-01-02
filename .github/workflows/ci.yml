@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --prefix ts
       - run: make check
       - run: make race
 
@@ -30,14 +34,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: yoka-project/ohttp-relay
+          path: ../ohttp-relay
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci --prefix ts
+      - run: npm ci --prefix ../ohttp-relay/ts
       - run: npm ci --prefix e2e
       - run: make e2e
+        env:
+          RELAY_DIR: ${{ github.workspace }}/../ohttp-relay
 
   dist:
     runs-on: ubuntu-latest

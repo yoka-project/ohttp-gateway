@@ -9,11 +9,6 @@ const seen = []
 const held = []
 let wanted = { count: Infinity }
 
-const entry = `import module from "./app.wasm"
-import { serve } from "./worker.mjs"
-export default serve(module)
-`
-
 async function pictures(request) {
   const { host, pathname } = new URL(request.url)
   seen.push({ host, pathname, headers: [...request.headers].map(([name]) => name).sort() })
@@ -41,9 +36,7 @@ const worker = (name, outboundService) => ({
     manifest: {
       mainModule: "index.mjs",
       modules: {
-        "index.mjs": { type: "esm", contents: entry },
-        "worker.mjs": { type: "esm", contents: readFileSync(join(folder, "worker.mjs"), "utf8") },
-        "app.wasm": { type: "wasm", contents: readFileSync(join(folder, `${name}.wasm`)) },
+        "index.mjs": { type: "esm", contents: readFileSync(join(folder, `${name}.mjs`), "utf8") },
       },
     },
     env: {

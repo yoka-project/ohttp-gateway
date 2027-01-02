@@ -2,14 +2,13 @@ WRANGLER = npx --yes wrangler@4.177.0
 BUMP     = patch
 NAME     = ohttp-gateway
 
-.PHONY: build vet test race worker check dist image deploy probe release e2e
+.PHONY: build vet test race ts check dist image deploy probe release e2e
 
 build:
 	CGO_ENABLED=0 go build ./...
 
 vet:
 	go vet ./...
-	GOOS=wasip1 GOARCH=wasm go vet ./cmd/worker
 	go vet -tags e2e ./e2e
 
 test:
@@ -18,11 +17,10 @@ test:
 race:
 	go test -race ./...
 
-worker:
-	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -trimpath -ldflags='-s -w' -o cmd/worker/app.wasm ./cmd/worker
-	install -m 644 "$$(go list -f '{{.Dir}}' github.com/yoka-project/ohttp)/worker/worker.mjs" cmd/worker/worker.mjs
+ts:
+	npm --prefix ts run check
 
-check: build vet test worker
+check: build vet test ts
 
 dist:
 	scripts/dist.sh $(NAME)
@@ -30,9 +28,9 @@ dist:
 image:
 	docker build --tag $(NAME) .
 
-deploy: worker
+deploy: ts
 	@test -n "$(DOMAIN)" && test -n "$(REFUSED)" && test -n "$(VERSION)" || { echo "DOMAIN, REFUSED and VERSION are needed"; exit 1; }
-	cd cmd/worker && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
+	cd ts/platforms/cloudflare && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
 
 probe:
 	test "$$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 10 --retry-delay 3 --retry-all-errors "https://$(DOMAIN)/keys")" = 404

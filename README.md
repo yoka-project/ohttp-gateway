@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml)
 
-Oblivious HTTP gateway in Go that opens sealed requests from [ohttp-relay](https://github.com/yoka-project/ohttp-relay) and fetches remote images without learning who asked.
+Oblivious HTTP gateway in Go and TypeScript that opens sealed requests from [ohttp-relay](https://github.com/yoka-project/ohttp-relay) and fetches remote images without learning who asked.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -52,7 +52,7 @@ Unsealed responses: `400` for malformed OHTTP messages, `400` with `ohttp-key` (
 |---|---|
 | Allowed URLs | `http` on port 80, `https` on port 443, public dotted host names |
 | Refused targets | IP literals, userinfo, `internal`, `local`, `localhost`, `REFUSED`, and any subdomain of them |
-| Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on servers, `global_fetch_strictly_public` on Workers) |
+| Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on Go servers, `global_fetch_strictly_public` on Cloudflare Workers, custom DNS validation on Vercel/AWS Lambda/Netlify) |
 | Redirects | At most 5 hops; `Referer` stripped and host/rate limits re-checked on every hop |
 | Outbound headers | `User-Agent: Mozilla/5.0`, `Accept: image/*` only |
 | Retention | No logs, no cache, no storage |
@@ -124,17 +124,24 @@ gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-#### Cloudflare Workers
+#### Serverless (Cloudflare Workers, Vercel, AWS Lambda, Netlify)
 
-Requires a Workers Paid plan:
+The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cloudflare Workers Free & Paid** (~9 KB gzipped), **Vercel**, **AWS Lambda (Function URL streaming)**, and **Netlify Edge Functions**:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
+[![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=)
+
+Manual Cloudflare Workers CLI deployment:
 
 ```sh
-cd cmd/worker
+cd ts/platforms/cloudflare
 npx wrangler secret put KEYS < ~/ohttp-keys/keys
 npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
 openssl rand -base64 32 | npx wrangler secret put TOKENS
-cd ../..
-make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
+cd ../../..
+npm ci --prefix ts
+make deploy DOMAIN=gateway.example REFUSED=relay.example,gateway.example VERSION=v0.1.0
 make probe DOMAIN=gateway.example
 ```
 
@@ -148,21 +155,29 @@ Algorithm suite: `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. Sig
 
 ## Deployment
 
-See the full [Deployment Guide](docs/deploy.md) ([简体中文](docs/deploy.zh-CN.md)) for production setup:
+See the full [Deployment Guides](docs/deploy/README.md) ([简体中文](docs/deploy/README.zh-CN.md)) for every platform:
 
-- Key generation and safe handling of the `root` signing key
-- Cloudflare Workers (manual `wrangler`, GitHub Actions CI/CD, and privacy check)
-- Self-hosted Linux server with `systemd` and Caddy / Nginx reverse proxy
-- Docker and Docker Compose
-- Key rotation, token rotation, verification, and troubleshooting
+- Serverless (TypeScript): [Cloudflare Workers](docs/deploy/cloudflare.md), [Vercel](docs/deploy/vercel.md), [AWS Lambda](docs/deploy/aws-lambda.md), [Netlify Edge](docs/deploy/netlify.md)
+- Containers & Servers (Go): [Koyeb](docs/deploy/koyeb.md), [Google Cloud Run](docs/deploy/cloud-run.md), [Render](docs/deploy/render.md), [Docker](docs/deploy/docker.md), [Linux VPS](docs/deploy/linux.md)
+- [Verification, Key Rotation, Token Rotation & Troubleshooting](docs/deploy/operations.md)
 
-## Library
+## Implementations & Layout
 
-`gateway.New` returns an `http.Handler`. [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) (with `server.PublicWeb()`) and [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) run it on servers and Cloudflare Workers.
+```text
+.                   Go implementation (library, CLI binary, key tools, Docker image)
+ts/src              TypeScript Web Crypto OHTTP/HPKE/BHTTP core (zero runtime dependencies)
+ts/platforms        Cloudflare Workers, Vercel, AWS Lambda, Netlify adapters
+deploy/             Container & systemd manifests (Render, Docker Compose, systemd)
+e2e/                Cross-implementation end-to-end tests in the Workers runtime (miniflare)
+docs/deploy/        Bilingual deployment guides (English & Simplified Chinese)
+```
+
+`gateway.New` returns an `http.Handler`, hosted on servers and containers by [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md) with `server.PublicWeb()`.
 
 ## Development
 
 ```sh
+npm ci --prefix ts
 make check
 make race
 npm ci --prefix e2e && make e2e

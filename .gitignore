@@ -11,10 +11,9 @@ node_modules/
 .dev.vars
 *.env
 /dist/
+ts/dist/
 
 .DS_Store
 .idea/
 .vscode/
 *.swp
-
-/cmd/worker/worker.mjs

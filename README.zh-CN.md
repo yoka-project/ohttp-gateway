@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/yoka-project/ohttp-gateway/actions/workflows/ci.yml)
 
-用 Go 编写的 Oblivious HTTP 网关，仅用于代取远程图片。接收来自 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 的密文请求，无法得知发起请求的客户端地址。
+用 Go 与 TypeScript 编写的 Oblivious HTTP 网关，仅用于代取远程图片。接收来自 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 的密文请求，无法得知发起请求的客户端地址。
 
 [English](README.md) | 简体中文
 
@@ -52,7 +52,7 @@
 |---|---|
 | 允许网址 | `http`（80 端口）、`https`（443 端口），公开的含点主机名 |
 | 拒绝目标 | IP 字面量、带用户名的 URL、`internal`、`local`、`localhost`、`REFUSED` 及其全部子域名 |
-| 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（服务器使用 `server.PublicWeb`，Workers 使用 `global_fetch_strictly_public`） |
+| 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（Go 服务器使用 `server.PublicWeb`，Cloudflare Workers 使用 `global_fetch_strictly_public`，Vercel/AWS Lambda/Netlify 适配器均内置公网 IP 校验） |
 | 重定向 | 最多 5 次；每次跳转清除 `Referer`，并重新校验目标主机与限流 |
 | 上游请求头 | 仅发送 `User-Agent: Mozilla/5.0` 和 `Accept: image/*` |
 | 数据留存 | 不写日志、不缓存、不存储 |
@@ -124,17 +124,24 @@ gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-#### Cloudflare Workers
+#### Serverless（Cloudflare Workers、Vercel、AWS Lambda、Netlify）
 
-需要 Workers Paid 套餐：
+`ts/` 目录提供零运行时依赖的纯 TypeScript + 原生 Web Crypto 实现（gzip 约 9 KB），支持 **Cloudflare Workers 免费版与付费版**、**Vercel**、**AWS Lambda（Function URL 流式）** 与 **Netlify Edge Functions**：
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
+[![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=)
+
+手动 Cloudflare Workers CLI 部署：
 
 ```sh
-cd cmd/worker
+cd ts/platforms/cloudflare
 npx wrangler secret put KEYS < ~/ohttp-keys/keys
 npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
 openssl rand -base64 32 | npx wrangler secret put TOKENS
-cd ../..
-make deploy DOMAIN=gateway.example REFUSED=example VERSION=v0.1.0
+cd ../../..
+npm ci --prefix ts
+make deploy DOMAIN=gateway.example REFUSED=relay.example,gateway.example VERSION=v0.1.0
 make probe DOMAIN=gateway.example
 ```
 
@@ -148,21 +155,29 @@ make probe DOMAIN=gateway.example
 
 ## 部署指南
 
-完整的生产部署文档见 [部署指南](docs/deploy.zh-CN.md)（[English](docs/deploy.md)）：
+完整的跨平台部署文档见 [部署指南总览](docs/deploy/README.zh-CN.md)（[English](docs/deploy/README.md)）：
 
-- 密钥生成与 `root` 签名私钥的安全保管
-- Cloudflare Workers（手动 `wrangler`、GitHub Actions 自动部署及隐私自检）
-- Linux 服务器部署（`systemd` + Caddy / Nginx 反向代理）
-- Docker 与 Docker Compose
-- 密钥轮换、令牌轮换、部署验证与故障排查
+- Serverless（TypeScript）：[Cloudflare Workers](docs/deploy/cloudflare.zh-CN.md)、[Vercel](docs/deploy/vercel.zh-CN.md)、[AWS Lambda](docs/deploy/aws-lambda.zh-CN.md)、[Netlify Edge](docs/deploy/netlify.zh-CN.md)
+- 容器与服务器（Go）：[Koyeb](docs/deploy/koyeb.zh-CN.md)、[Google Cloud Run](docs/deploy/cloud-run.zh-CN.md)、[Render](docs/deploy/render.zh-CN.md)、[Docker](docs/deploy/docker.zh-CN.md)、[Linux 服务器](docs/deploy/linux.zh-CN.md)
+- [部署验证、90 天密钥轮换、令牌轮换与故障排查](docs/deploy/operations.zh-CN.md)
 
-## 作为库使用
+## 多语言实现与目录结构
 
-`gateway.New` 返回标准 `http.Handler`，由 [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md)（搭配 `server.PublicWeb()`）或 [ohttp/worker](https://github.com/yoka-project/ohttp/blob/main/docs/worker.md) 承载运行。
+```text
+.                   Go 实现（标准库 Handler、CLI 密钥工具、二进制与 Docker 镜像）
+ts/src              TypeScript 原生 Web Crypto OHTTP/HPKE/BHTTP 核心（零运行时依赖）
+ts/platforms        Cloudflare Workers、Vercel、AWS Lambda、Netlify 平台适配器
+deploy/             容器与系统服务编排清单（Render、Docker Compose、systemd）
+e2e/                Workers 运行时（miniflare）跨实现全链路端到端测试
+docs/deploy/        中英文统一部署文档
+```
+
+`gateway.New` 返回标准 `http.Handler`，由 [ohttp/server](https://github.com/yoka-project/ohttp/blob/main/docs/server.md)（搭配 `server.PublicWeb()`）承载运行。
 
 ## 开发
 
 ```sh
+npm ci --prefix ts
 make check
 make race
 npm ci --prefix e2e && make e2e

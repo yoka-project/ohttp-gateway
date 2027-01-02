@@ -1,0 +1,22 @@
+[Unit]
+Description=ohttp-gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ohttp-gateway
+Group=ohttp-gateway
+ExecStart=/usr/local/bin/ohttp-gateway -env /etc/ohttp-gateway/gateway.env
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=65s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

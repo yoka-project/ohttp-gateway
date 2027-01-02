@@ -1,0 +1,8 @@
+{
+  "name": "ohttp-gateway-vercel",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "undici": "^8.14.1"
+  }
+}

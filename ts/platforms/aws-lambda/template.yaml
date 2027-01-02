@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: ohttp-gateway on AWS Lambda with Function URL response streaming
+
+Parameters:
+  Keys:
+    Type: String
+    NoEcho: true
+    Description: Comma-separated OHTTP private keys from ohttp-gateway rotate
+  Published:
+    Type: String
+    NoEcho: true
+    Description: Base64 signed key configuration list from ohttp-gateway rotate
+  Tokens:
+    Type: String
+    NoEcho: true
+    Description: Comma-separated bearer tokens accepted from relays
+  Refused:
+    Type: String
+    Description: Comma-separated refused domains including relay and gateway domains
+
+Resources:
+  GatewayFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: ohttp-gateway
+      Runtime: nodejs24.x
+      Architectures:
+        - arm64
+      Handler: index.handler
+      CodeUri: ../../dist/aws-lambda/
+      MemorySize: 256
+      Timeout: 65
+      Environment:
+        Variables:
+          KEYS: !Ref Keys
+          PUBLISHED: !Ref Published
+          TOKENS: !Ref Tokens
+          REFUSED: !Ref Refused
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: RESPONSE_STREAM
+
+Outputs:
+  GatewayUrl:
+    Description: Function URL for ohttp-gateway
+    Value: !GetAtt GatewayFunctionUrl.FunctionUrl

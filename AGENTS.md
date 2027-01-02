@@ -6,9 +6,9 @@ The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gatewa
 
 ## Commands
 
-- `make check` — build, vet, tests, bundle for Workers. Run before commit.
+- `make check` — Go build/vet/test and TypeScript typecheck/fmt/lint/test/build. Run before commit.
 - `make race` — race detector.
-- `make e2e` — client, relay, gateway and a picture server in the Workers runtime (needs `npm ci` in `e2e`); after changes here, in `ohttp-relay`, or in `ohttp/worker`.
+- `make e2e` — Go client, TypeScript relay, TypeScript gateway and a picture server in the Workers runtime (needs `npm ci` in `ts` and `e2e`); after changes here or in `ohttp-relay`.
 - `make dist` — programs for every system, in `dist`.
 - `make image` — Docker image for this machine.
 - `make release` — user-initiated only; the tag publishes programs and image, and deploys.
@@ -17,10 +17,13 @@ The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gatewa
 ## Layers
 
 ```text
-gateway             gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
+gateway             Go gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
 cmd/ohttp-gateway   the program and the image; keys.go makes and signs keys
-cmd/worker          Cloudflare Workers: main.go, index.mjs, wrangler.jsonc
+ts/src              TypeScript Web Crypto OHTTP/HPKE/BHTTP core and gateway handler
+ts/platforms        Cloudflare Workers, Vercel, AWS Lambda, Netlify adapters
+deploy/             Render, Docker Compose, systemd manifests
 e2e                 the whole chain in the Workers runtime
+docs/deploy/        bilingual deployment guides
 ```
 
 - `gateway` knows no platform. The platform gives it a transport and a rate limit.
