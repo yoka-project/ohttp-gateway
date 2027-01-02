@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 (2027-01-02)
+
 - Refuses the domains in `REFUSED` in any case; names with capital letters were not refused before.
 - Runs on Vercel and AWS Lambda, and in TypeScript on Cloudflare Workers, Free plan included.
 - Deploys to Cloudflare with `cf` in place of `wrangler`.
