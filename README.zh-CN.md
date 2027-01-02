@@ -180,12 +180,12 @@ docs/deploy/        中英文统一部署文档
 npm ci --prefix ts
 make check
 make race
-npm ci --prefix e2e && make e2e
+npm ci --prefix ../ohttp-relay/ts && npm ci --prefix e2e && make e2e
 make dist
 make image
 ```
 
-`make e2e` 在 Workers 运行时（`miniflare`）中运行完整的客户端、中继、网关与测试图片服务器。
+`make e2e` 需要将 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 检出到本仓库的同级目录，在 Workers 运行时（`miniflare`）中运行完整的客户端、中继、网关与测试图片服务器。
 
 ## 发版
 

@@ -38,35 +38,17 @@ type seen struct {
 	Headers  []string `json:"headers"`
 }
 
-func run(t *testing.T, dir string, name string, args ...string) string {
-	t.Helper()
-	c := exec.Command(name, args...)
-	c.Dir = dir
-	c.Stderr = os.Stderr
-	out, err := c.Output()
-	if err != nil {
-		t.Fatalf("%s %v: %v", name, args, err)
-	}
-	return strings.TrimSpace(string(out))
-}
-
 func start(t *testing.T) (*workers, *http.Client) {
 	t.Helper()
 	folder := t.TempDir()
 
-	gatewayRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	relayRoot := os.Getenv("RELAY_DIR")
-	if relayRoot == "" {
-		relayRoot = run(t, gatewayRoot, "go", "list", "-m", "-f", "{{.Dir}}", "github.com/yoka-project/ohttp-relay")
-	}
-
-	for name, repoRoot := range map[string]string{"relay": relayRoot, "gateway": gatewayRoot} {
-		tsDir := filepath.Join(repoRoot, "ts")
-		run(t, tsDir, "npm", "run", "build")
-		bundle, err := os.ReadFile(filepath.Join(tsDir, "dist", "cloudflare", "index.js"))
+	for name, from := range map[string]string{"relay": "../../ohttp-relay/ts", "gateway": "../ts"} {
+		build := exec.Command("npm", "--prefix", from, "run", "build")
+		build.Stderr = os.Stderr
+		if err := build.Run(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		bundle, err := os.ReadFile(filepath.Join(from, "dist", "cloudflare", "index.js"))
 		if err != nil {
 			t.Fatal(err)
 		}

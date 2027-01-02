@@ -180,12 +180,12 @@ docs/deploy/        Bilingual deployment guides (English & Simplified Chinese)
 npm ci --prefix ts
 make check
 make race
-npm ci --prefix e2e && make e2e
+npm ci --prefix ../ohttp-relay/ts && npm ci --prefix e2e && make e2e
 make dist
 make image
 ```
 
-`make e2e` runs client, relay, gateway, and a test picture server inside the Workers runtime (`miniflare`).
+`make e2e` needs [ohttp-relay](https://github.com/yoka-project/ohttp-relay) checked out beside this repository. It runs client, relay, gateway, and a test picture server inside the Workers runtime (`miniflare`).
 
 ## Release
 

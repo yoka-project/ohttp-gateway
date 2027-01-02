@@ -8,7 +8,7 @@ The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gatewa
 
 - `make check` — Go build/vet/test and TypeScript typecheck/fmt/lint/test/build. Run before commit.
 - `make race` — race detector.
-- `make e2e` — Go client, TypeScript relay, TypeScript gateway and a picture server in the Workers runtime (needs `npm ci` in `ts` and `e2e`); after changes here or in `ohttp-relay`.
+- `make e2e` — Go client, TypeScript relay, TypeScript gateway and a picture server in the Workers runtime (needs `ohttp-relay` beside this repository and `npm ci` in `ts` of both and in `e2e`); after changes here or in `ohttp-relay`.
 - `make dist` — programs for every system, in `dist`.
 - `make image` — Docker image for this machine.
 - `make release` — user-initiated only; the tag publishes programs and image, and deploys.
