@@ -14,5 +14,5 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "platforms/**/*.ts", "test/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "platforms/**/*.ts", "test/**/*.ts", "*.config.ts"]
 }

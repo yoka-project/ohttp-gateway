@@ -136,13 +136,14 @@ The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cl
 Manual Cloudflare Workers CLI deployment:
 
 ```sh
-cd ts
-npx wrangler secret put KEYS < ~/ohttp-keys/keys
-npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
-openssl rand -base64 32 | npx wrangler secret put TOKENS
-cd ..
 npm ci --prefix ts
+(cd ts && npx cf auth login)
 make deploy DOMAIN=gateway.example REFUSED=relay.example,gateway.example VERSION=v0.1.0
+cd ts
+npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
+npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
+openssl rand -base64 32 | tee /dev/tty | npx cf workers secrets update TOKENS --worker ohttp-gateway --type secret_text
+cd ..
 make probe DOMAIN=gateway.example
 ```
 

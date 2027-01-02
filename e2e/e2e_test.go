@@ -48,7 +48,7 @@ func start(t *testing.T) (*workers, *http.Client) {
 		if err := build.Run(); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		bundle, err := os.ReadFile(filepath.Join(from, "dist", "cloudflare", "index.js"))
+		bundle, err := os.ReadFile(filepath.Join(from, ".cloudflare", "output", "v1", "workers", "default", "bundle", "index.js"))
 		if err != nil {
 			t.Fatal(err)
 		}

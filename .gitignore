@@ -7,7 +7,7 @@ go.work
 go.work.sum
 
 node_modules/
-.wrangler/
+.cloudflare/
 .dev.vars
 *.env
 /dist/

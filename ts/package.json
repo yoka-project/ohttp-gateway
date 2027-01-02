@@ -4,39 +4,24 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "vite build && BUILD_TARGET=lambda vite build",
+    "build": "vite build && vite build --config vite.lambda.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "lint": "oxlint --deny-warnings src platforms test && eslint .",
     "lint:fix": "oxlint --fix src platforms test && eslint --fix .",
-    "fmt": "oxfmt --write src platforms test vite.config.ts eslint.config.mjs",
-    "fmt:check": "oxfmt --check src platforms test vite.config.ts eslint.config.mjs",
+    "fmt": "oxfmt --write src platforms test *.config.ts eslint.config.mjs",
+    "fmt:check": "oxfmt --check src platforms test *.config.ts eslint.config.mjs",
     "check": "npm run typecheck && npm run fmt:check && npm run lint && npm run test && npm run build"
-  },
-  "cloudflare": {
-    "bindings": {
-      "KEYS": {
-        "description": "Contents of `~/ohttp-keys/keys`, made by `ohttp-gateway rotate ~/ohttp-keys`."
-      },
-      "PUBLISHED": {
-        "description": "Contents of `~/ohttp-keys/published`, made by the same command."
-      },
-      "TOKENS": {
-        "description": "Token shared with the relay. Make one with `openssl rand -base64 32`."
-      },
-      "REFUSED": {
-        "description": "Domains never fetched, at least those of the relay and the gateway, such as `relay.example,gateway.example`."
-      }
-    }
   },
   "devDependencies": {
     "@antfu/eslint-config": "^11.0.0",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@types/node": "^26.6.12",
+    "cf": "^1.4.0",
     "eslint": "^10.17.0",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
     "typescript": "^6.0.3",
-    "vite": "^8.4.6",
-    "wrangler": "^4.177.0"
+    "vite": "^8.4.6"
   }
 }

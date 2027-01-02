@@ -39,11 +39,11 @@
    ```
 
 2. **步骤 A — 先更新 `KEYS`**（确保所有实例在客户端看到新公钥前能同时解密新旧两把密钥）：
-   - Cloudflare Workers：`cd ts && npx wrangler secret put KEYS < ~/ohttp-keys/keys`
+   - Cloudflare Workers：`cd ts && npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys`
    - 其他平台：更新 `KEYS` 并重启或重新部署。
 3. 等待数分钟，确认所有实例/Isolate 生效。
 4. **步骤 B — 再更新 `PUBLISHED`**（客户端开始使用新公钥加密）：
-   - Cloudflare Workers：`cd ts && npx wrangler secret put PUBLISHED < ~/ohttp-keys/published`
+   - Cloudflare Workers：`cd ts && npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published`
    - 其他平台：更新 `PUBLISHED` 并重启或重新部署。
 5. **步骤 C — 7 天后退役旧密钥**：
 

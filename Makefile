@@ -1,6 +1,5 @@
-WRANGLER = npx --yes wrangler@4.177.0
-BUMP     = patch
-NAME     = ohttp-gateway
+BUMP = patch
+NAME = ohttp-gateway
 
 .PHONY: build vet test race ts check dist image deploy probe release e2e
 
@@ -30,7 +29,7 @@ image:
 
 deploy: ts
 	@test -n "$(DOMAIN)" && test -n "$(REFUSED)" && test -n "$(VERSION)" || { echo "DOMAIN, REFUSED and VERSION are needed"; exit 1; }
-	cd ts && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
+	cd ts && DOMAIN="$(DOMAIN)" REFUSED="$(REFUSED)" npx cf deploy --force --tag "$(VERSION)" --message "$(VERSION)"
 
 probe:
 	test "$$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 10 --retry-delay 3 --retry-all-errors "https://$(DOMAIN)/keys")" = 404

@@ -7,7 +7,7 @@ export default antfu({
   formatters: false,
   ignores: [
     'dist/**',
-    '.wrangler/**',
+    '.cloudflare/**',
     'platforms/**/node_modules/**',
     'platforms/aws-lambda/template.yaml',
   ],
