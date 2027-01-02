@@ -52,7 +52,7 @@
 |---|---|
 | 允许网址 | `http`（80 端口）、`https`（443 端口），公开的含点主机名 |
 | 拒绝目标 | IP 字面量、带用户名的 URL、`internal`、`local`、`localhost`、`REFUSED` 及其全部子域名 |
-| 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（Go 服务器使用 `server.PublicWeb`，Cloudflare Workers 使用 `global_fetch_strictly_public`，Vercel/AWS Lambda/Netlify 适配器均内置公网 IP 校验） |
+| 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（Go 服务器使用 `server.PublicWeb`，Cloudflare Workers 使用 `global_fetch_strictly_public`，Vercel/AWS Lambda 适配器均内置公网 IP 校验） |
 | 重定向 | 最多 5 次；每次跳转清除 `Referer`，并重新校验目标主机与限流 |
 | 上游请求头 | 仅发送 `User-Agent: Mozilla/5.0` 和 `Accept: image/*`；在 Cloudflare Workers 上另有 `X-Real-IP: 192.0.2.1`，Cloudflare 会将它写入同一 zone 内 Worker 收到的 `CF-Connecting-IP` |
 | 时间限制 | 等待服务器开始应答最多 20 秒，整个请求最多 60 秒 |
@@ -125,9 +125,9 @@ gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-#### Serverless（Cloudflare Workers、Vercel、AWS Lambda、Netlify）
+#### Serverless（Cloudflare Workers、Vercel、AWS Lambda）
 
-`ts/` 目录提供零运行时依赖的纯 TypeScript + 原生 Web Crypto 实现（gzip 约 9 KB），支持 **Cloudflare Workers 免费版与付费版**、**Vercel**、**AWS Lambda（Function URL 流式）** 与 **Netlify Edge Functions**：
+`ts/` 目录提供零运行时依赖的纯 TypeScript + 原生 Web Crypto 实现（gzip 约 9 KB），支持 **Cloudflare Workers 免费版与付费版**、**Vercel** 与 **AWS Lambda（Function URL 流式）**：
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
@@ -158,7 +158,7 @@ make probe DOMAIN=gateway.example
 
 完整的跨平台部署文档见 [部署指南总览](docs/deploy/README.zh-CN.md)（[English](docs/deploy/README.md)）：
 
-- Serverless（TypeScript）：[Cloudflare Workers](docs/deploy/cloudflare.zh-CN.md)、[Vercel](docs/deploy/vercel.zh-CN.md)、[AWS Lambda](docs/deploy/aws-lambda.zh-CN.md)、[Netlify Edge](docs/deploy/netlify.zh-CN.md)
+- Serverless（TypeScript）：[Cloudflare Workers](docs/deploy/cloudflare.zh-CN.md)、[Vercel](docs/deploy/vercel.zh-CN.md)、[AWS Lambda](docs/deploy/aws-lambda.zh-CN.md)
 - 容器与服务器（Go）：[Koyeb](docs/deploy/koyeb.zh-CN.md)、[Google Cloud Run](docs/deploy/cloud-run.zh-CN.md)、[Render](docs/deploy/render.zh-CN.md)、[Docker](docs/deploy/docker.zh-CN.md)、[Linux 服务器](docs/deploy/linux.zh-CN.md)
 - [部署验证、90 天密钥轮换、令牌轮换与故障排查](docs/deploy/operations.zh-CN.md)
 
@@ -167,7 +167,7 @@ make probe DOMAIN=gateway.example
 ```text
 .                   Go 实现（标准库 Handler、CLI 密钥工具、二进制与 Docker 镜像）
 ts/src              TypeScript 原生 Web Crypto OHTTP/HPKE/BHTTP 核心（零运行时依赖）
-ts/platforms        Cloudflare Workers、Vercel、AWS Lambda、Netlify 平台适配器
+ts/platforms        Cloudflare Workers、Vercel、AWS Lambda 平台适配器
 deploy/             容器与系统服务编排清单（Render、Docker Compose、systemd）
 e2e/                Workers 运行时（miniflare）跨实现全链路端到端测试
 docs/deploy/        中英文统一部署文档

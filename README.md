@@ -52,7 +52,7 @@ Unsealed responses: `400` for malformed OHTTP messages, `400` with `ohttp-key` (
 |---|---|
 | Allowed URLs | `http` on port 80, `https` on port 443, public dotted host names |
 | Refused targets | IP literals, userinfo, `internal`, `local`, `localhost`, `REFUSED`, and any subdomain of them |
-| Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on Go servers, `global_fetch_strictly_public` on Cloudflare Workers, custom DNS validation on Vercel/AWS Lambda/Netlify) |
+| Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on Go servers, `global_fetch_strictly_public` on Cloudflare Workers, custom DNS validation on Vercel/AWS Lambda) |
 | Redirects | At most 5 hops; `Referer` stripped and host/rate limits re-checked on every hop |
 | Outbound headers | `User-Agent: Mozilla/5.0`, `Accept: image/*` only; on Cloudflare Workers also `X-Real-IP: 192.0.2.1`, which Cloudflare copies into `CF-Connecting-IP` for Workers of the same zone |
 | Time limits | 20 s for a server to start answering, 60 s for the whole request |
@@ -125,9 +125,9 @@ gh attestation verify ohttp-gateway --repo yoka-project/ohttp-gateway
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
 ```
 
-#### Serverless (Cloudflare Workers, Vercel, AWS Lambda, Netlify)
+#### Serverless (Cloudflare Workers, Vercel, AWS Lambda)
 
-The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cloudflare Workers Free & Paid** (~9 KB gzipped), **Vercel**, **AWS Lambda (Function URL streaming)**, and **Netlify Edge Functions**:
+The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cloudflare Workers Free & Paid** (~9 KB gzipped), **Vercel**, and **AWS Lambda (Function URL streaming)**:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
@@ -158,7 +158,7 @@ Algorithm suite: `DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-128-GCM`. Sig
 
 See the full [Deployment Guides](docs/deploy/README.md) ([简体中文](docs/deploy/README.zh-CN.md)) for every platform:
 
-- Serverless (TypeScript): [Cloudflare Workers](docs/deploy/cloudflare.md), [Vercel](docs/deploy/vercel.md), [AWS Lambda](docs/deploy/aws-lambda.md), [Netlify Edge](docs/deploy/netlify.md)
+- Serverless (TypeScript): [Cloudflare Workers](docs/deploy/cloudflare.md), [Vercel](docs/deploy/vercel.md), [AWS Lambda](docs/deploy/aws-lambda.md)
 - Containers & Servers (Go): [Koyeb](docs/deploy/koyeb.md), [Google Cloud Run](docs/deploy/cloud-run.md), [Render](docs/deploy/render.md), [Docker](docs/deploy/docker.md), [Linux VPS](docs/deploy/linux.md)
 - [Verification, Key Rotation, Token Rotation & Troubleshooting](docs/deploy/operations.md)
 
@@ -167,7 +167,7 @@ See the full [Deployment Guides](docs/deploy/README.md) ([简体中文](docs/dep
 ```text
 .                   Go implementation (library, CLI binary, key tools, Docker image)
 ts/src              TypeScript Web Crypto OHTTP/HPKE/BHTTP core (zero runtime dependencies)
-ts/platforms        Cloudflare Workers, Vercel, AWS Lambda, Netlify adapters
+ts/platforms        Cloudflare Workers, Vercel, AWS Lambda adapters
 deploy/             Container & systemd manifests (Render, Docker Compose, systemd)
 e2e/                Cross-implementation end-to-end tests in the Workers runtime (miniflare)
 docs/deploy/        Bilingual deployment guides (English & Simplified Chinese)

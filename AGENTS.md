@@ -20,7 +20,7 @@ The gateway of Yoka Mail's Oblivious HTTP (`github.com/yoka-project/ohttp-gatewa
 gateway             Go gateway.go the http.Handler; address.go what may be asked; picture.go how it is fetched
 cmd/ohttp-gateway   the program and the image; keys.go makes and signs keys
 ts/src              TypeScript Web Crypto OHTTP/HPKE/BHTTP core and gateway handler
-ts/platforms        Cloudflare Workers, Vercel, AWS Lambda, Netlify adapters
+ts/platforms        Cloudflare Workers, Vercel, AWS Lambda adapters
 deploy/             Render, Docker Compose, systemd manifests
 e2e                 the whole chain in the Workers runtime
 docs/deploy/        bilingual deployment guides

@@ -4,7 +4,7 @@
 
 `ohttp-gateway` 同时提供两套等价实现，方便你按需部署到任意 Serverless 平台或容器 / VPS 主机：
 
-- **TypeScript（`ts/`）** — 零运行时依赖的原生 Web Crypto 实现（完整支持 RFC 9180 HPKE `X25519 + HKDF-SHA256 + AES-128-GCM`、RFC 9292 BHTTP、分块 OHTTP draft-08，gzip 约 9 KB），支持 **Cloudflare Workers（免费版与付费版）**、**Vercel**、**AWS Lambda** 与 **Netlify Edge Functions**。
+- **TypeScript（`ts/`）** — 零运行时依赖的原生 Web Crypto 实现（完整支持 RFC 9180 HPKE `X25519 + HKDF-SHA256 + AES-128-GCM`、RFC 9292 BHTTP、分块 OHTTP draft-08，gzip 约 9 KB），支持 **Cloudflare Workers（免费版与付费版）**、**Vercel** 与 **AWS Lambda**。
 - **Go（仓库根目录）** — 独立静态二进制与 `distroless` 镜像（`ghcr.io/yoka-project/ohttp-gateway`），支持 **Koyeb**、**Google Cloud Run**、**Render**、**Docker / Docker Compose** 与 **Linux 服务器**。
 
 > **隐私边界：** 请先于 [ohttp-relay](https://github.com/yoka-project/ohttp-relay) 部署网关，并将中继与网关部署在**不同云服务商或不同独立账号**下。生产环境切勿将两者放在同一个 Cloudflare Zone 或同一台主机上。
@@ -57,7 +57,6 @@ openssl rand -base64 32
 | **Vercel** | TypeScript（`ts/platforms/vercel`） | 支持（Hobby Fluid Compute，20 MB 流式） | `node:http` DNS lookup 建连校验拦截内网 IP | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway) | [Vercel](vercel.zh-CN.md) |
 | **AWS Lambda** | TypeScript（`ts/platforms/aws-lambda`） | 支持（100 万次/月，流式 Function URL） | `node:http` DNS lookup 建连校验拦截内网 IP | SAM（`template.yaml`） | [AWS Lambda](aws-lambda.zh-CN.md) |
 | **Koyeb** | Go Docker（`ghcr.io`） | 支持（1 个免费服务） | `server.PublicWeb()` 建连拦截 | [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=) | [Koyeb](koyeb.zh-CN.md) |
-| **Netlify Edge** | TypeScript（`ts/platforms/netlify`） | 支持（免费 Edge Functions，50 ms CPU） | 平台沙箱 + `Deno.resolveDns` 公网校验 | Git 导入 / CLI | [Netlify](netlify.zh-CN.md) |
 | **Google Cloud Run** | Go Docker（`ghcr.io`） | 支持（Always Free，1 GiB/月出站） | `server.PublicWeb()` 建连拦截 | CLI / 控制台 | [Cloud Run](cloud-run.zh-CN.md) |
 | **Render** | Go Docker（`ghcr.io`） | 支持（闲置会休眠） | `server.PublicWeb()` 建连拦截 | Blueprint（`deploy/render/render.yaml`） | [Render](render.zh-CN.md) |
 | **Docker / Compose** | Go Docker（`ghcr.io`） | 自托管 | `server.PublicWeb()` 建连拦截 | `compose.yaml` | [Docker](docker.zh-CN.md) |
