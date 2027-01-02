@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { describe, it } from 'node:test'
+import { describe, it, mock } from 'node:test'
 import { checkHost, isPublicIP } from '../src/address.ts'
 import { createGateway } from '../src/gateway.ts'
 import {
@@ -13,6 +13,7 @@ import {
   xorNonce,
 } from '../src/hpke.ts'
 import { openRequest, REQUEST_TYPE, RESPONSE_TYPE, SIGNED_KEYS_TYPE } from '../src/ohttp.ts'
+import { sealedRequest, settings } from './vector.ts'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -121,6 +122,59 @@ describe('RFC 9458 & draft-ietf-ohai-chunked-ohttp-08 vectors', () => {
     assert.equal(res.headers.get('incremental'), '?1')
     const body = new Uint8Array(await res.arrayBuffer())
     assert.ok(body.byteLength > 32 << 10)
+  })
+})
+
+describe('ohttp-gateway pictures', () => {
+  it('ends the answer when the picture has an empty chunk', async () => {
+    const handler = await createGateway((name) => settings[name], {
+      fetch: async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              for (const size of [512, 0, 0, 8]) controller.enqueue(new Uint8Array(size))
+              controller.close()
+            },
+          }),
+          { headers: { 'Content-Type': 'image/svg+xml' } },
+        ),
+      allow: () => true,
+    })
+    const res = await handler(sealedRequest())
+    assert.ok((await res.arrayBuffer()).byteLength > 32 << 10)
+  })
+
+  it('waits 20 s for a server to answer and 60 s for the whole picture', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const timeout = mock.method(AbortSignal, 'timeout', (ms: number) => {
+      const late = new AbortController()
+      setTimeout(() => late.abort(), ms)
+      return late.signal
+    })
+    try {
+      const signals: AbortSignal[] = []
+      const asked = Promise.withResolvers<void>()
+      const handler = await createGateway((name) => settings[name], {
+        fetch(req) {
+          signals.push(req.signal)
+          if (signals.length === 1) return Promise.resolve(new Response(PNG))
+          asked.resolve()
+          return new Promise((_, reject) => req.signal.addEventListener('abort', reject))
+        },
+        allow: () => true,
+      })
+      await handler(sealedRequest())
+      const silent = handler(sealedRequest())
+      await asked.promise
+      mock.timers.tick(20_000)
+      assert.equal((await silent).headers.get('content-type'), RESPONSE_TYPE)
+      assert.equal(signals[0].aborted, false)
+      mock.timers.tick(40_000)
+      assert.equal(signals[0].aborted, true)
+    } finally {
+      timeout.mock.restore()
+      mock.timers.reset()
+    }
   })
 })
 

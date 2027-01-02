@@ -54,7 +54,8 @@
 | 拒绝目标 | IP 字面量、带用户名的 URL、`internal`、`local`、`localhost`、`REFUSED` 及其全部子域名 |
 | 网络隔离 | 直接建连（不走代理）；域名解析后拒绝内网、回环、链路本地、云元数据与保留地址（Go 服务器使用 `server.PublicWeb`，Cloudflare Workers 使用 `global_fetch_strictly_public`，Vercel/AWS Lambda/Netlify 适配器均内置公网 IP 校验） |
 | 重定向 | 最多 5 次；每次跳转清除 `Referer`，并重新校验目标主机与限流 |
-| 上游请求头 | 仅发送 `User-Agent: Mozilla/5.0` 和 `Accept: image/*` |
+| 上游请求头 | 仅发送 `User-Agent: Mozilla/5.0` 和 `Accept: image/*`；在 Cloudflare Workers 上另有 `X-Real-IP: 192.0.2.1`，Cloudflare 会将它写入同一 zone 内 Worker 收到的 `CF-Connecting-IP` |
+| 时间限制 | 等待服务器开始应答最多 20 秒，整个请求最多 60 秒 |
 | 数据留存 | 不写日志、不缓存、不存储 |
 
 ## 配置

@@ -187,17 +187,16 @@ export function encodeResponseStream(
           controller.enqueue(frame)
           return
         }
-        const { done, value } = await reader.read()
-        if (done) {
+        let next = await reader.read()
+        while (!next.done && next.value.byteLength === 0) next = await reader.read()
+        if (next.done) {
           doneBody = true
-        } else if (value.byteLength > 0) {
-          const piece = value.subarray(0, PIECE_SIZE)
-          pending = value.subarray(piece.byteLength)
+        } else {
+          const piece = next.value.subarray(0, PIECE_SIZE)
+          pending = next.value.subarray(piece.byteLength)
           const frame = concat(encodeVarint(piece.byteLength), piece)
           written += frame.byteLength
           controller.enqueue(frame)
-          return
-        } else {
           return
         }
       }

@@ -83,7 +83,7 @@ func settings(t *testing.T) (map[string]string, ed25519.PublicKey) {
 		t.Fatal(err)
 	}
 	published := base64.StdEncoding.EncodeToString(signed.Sign(private, time.Now().Add(time.Hour), k.Config()))
-	return map[string]string{"KEYS": string(text), "PUBLISHED": published, "TOKENS": "old,new", "REFUSED": "yoka.example"}, root
+	return map[string]string{"KEYS": string(text), "PUBLISHED": published, "TOKENS": "old,new", "REFUSED": "Yoka.example"}, root
 }
 
 func (c *chain) web(t *testing.T) *http.Client {

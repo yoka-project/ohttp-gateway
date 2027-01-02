@@ -54,7 +54,8 @@ Unsealed responses: `400` for malformed OHTTP messages, `400` with `ohttp-key` (
 | Refused targets | IP literals, userinfo, `internal`, `local`, `localhost`, `REFUSED`, and any subdomain of them |
 | Network isolation | Direct fetch (no proxy); private, loopback, link-local, metadata, and reserved IPs are refused after DNS resolution (`server.PublicWeb` on Go servers, `global_fetch_strictly_public` on Cloudflare Workers, custom DNS validation on Vercel/AWS Lambda/Netlify) |
 | Redirects | At most 5 hops; `Referer` stripped and host/rate limits re-checked on every hop |
-| Outbound headers | `User-Agent: Mozilla/5.0`, `Accept: image/*` only |
+| Outbound headers | `User-Agent: Mozilla/5.0`, `Accept: image/*` only; on Cloudflare Workers also `X-Real-IP: 192.0.2.1`, which Cloudflare copies into `CF-Connecting-IP` for Workers of the same zone |
+| Time limits | 20 s for a server to start answering, 60 s for the whole request |
 | Retention | No logs, no cache, no storage |
 
 ## Configuration

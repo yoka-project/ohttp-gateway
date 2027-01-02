@@ -1,5 +1,7 @@
 import { createGateway } from '../../src/gateway.ts'
 
+const NOBODY = '192.0.2.1'
+
 export interface Env {
   KEYS?: string
   PUBLISHED?: string
@@ -36,7 +38,10 @@ export default {
             return undefined
           },
           {
-            fetch: (req) => fetch(req, { cache: 'no-store' }),
+            fetch(req) {
+              req.headers.set('X-Real-IP', NOBODY)
+              return fetch(req, { cache: 'no-store' })
+            },
             allow: async (key) => (await env.LIMIT.limit({ key })).success,
           },
         ),

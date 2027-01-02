@@ -2,7 +2,7 @@
 
 [English](vercel.md) | 简体中文
 
-Vercel 适配器位于 `ts/platforms/vercel/`，基于 **Node.js Web Standard `Request`/`Response` 流式运行时**（兼容 Fluid Compute），在 Hobby 免费套餐上支持最高 20 MB 流式应答，并通过自定义 `undici` DNS lookup 在实际建连前拦截内网、回环、链路本地、云元数据与保留 IP（可防 DNS Rebinding）。
+Vercel 适配器位于 `ts/platforms/vercel/`，基于 **Node.js Web Standard `Request`/`Response` 流式运行时**（兼容 Fluid Compute），在 Hobby 免费套餐上支持最高 20 MB 流式应答，并通过 `node:http` 的 DNS lookup 钩子在实际建连前拦截内网、回环、链路本地、云元数据与保留 IP（可防 DNS Rebinding）。
 
 ## 方式一：一键部署
 

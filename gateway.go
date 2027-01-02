@@ -30,7 +30,7 @@ type gateway struct {
 }
 
 func New(setting func(string) string, web http.RoundTripper, allow func(ctx context.Context, key string) bool) (http.Handler, error) {
-	g := &gateway{Gateway: ohttp.Gateway{Pad: pad}, tokens: list(setting("TOKENS")), refused: list(setting("REFUSED")), web: web, allow: allow}
+	g := &gateway{Gateway: ohttp.Gateway{Pad: pad}, tokens: list(setting("TOKENS")), refused: list(strings.ToLower(setting("REFUSED"))), web: web, allow: allow}
 	if len(g.tokens) == 0 {
 		return nil, errors.New("gateway: TOKENS is empty")
 	}

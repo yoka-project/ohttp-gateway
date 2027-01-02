@@ -2,7 +2,7 @@
 
 English | [简体中文](vercel.zh-CN.md)
 
-The Vercel adapter lives in `ts/platforms/vercel/` and runs on Vercel's **Node.js Web Standard `Request`/`Response` streaming runtime** (Fluid Compute compatible). It supports streamed OHTTP image responses up to 20 MB on the Hobby (Free) plan and uses a custom `undici` DNS lookup hook to reject private, loopback, link-local, metadata, and reserved IPs at connection time (preventing DNS rebinding).
+The Vercel adapter lives in `ts/platforms/vercel/` and runs on Vercel's **Node.js Web Standard `Request`/`Response` streaming runtime** (Fluid Compute compatible). It supports streamed OHTTP image responses up to 20 MB on the Hobby (Free) plan and uses a `node:http` DNS lookup hook to reject private, loopback, link-local, metadata, and reserved IPs at connection time (preventing DNS rebinding).
 
 ## Option A: One-Click Deploy
 

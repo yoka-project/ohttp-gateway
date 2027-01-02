@@ -2,7 +2,7 @@
 
 English | [简体中文](aws-lambda.zh-CN.md)
 
-The AWS Lambda adapter lives in `ts/platforms/aws-lambda/` and uses **Node.js 24 (`arm64`) with Lambda Function URL Response Streaming (`InvokeMode: RESPONSE_STREAM`)**. It bundles `undici` with a custom DNS lookup hook that rejects private, loopback, link-local, metadata, and reserved IPs at connection time (preventing DNS rebinding), and streams up to 5 MB sealed image responses natively inside the 6 MB uncapped streaming burst.
+The AWS Lambda adapter lives in `ts/platforms/aws-lambda/` and uses **Node.js 24 (`arm64`) with Lambda Function URL Response Streaming (`InvokeMode: RESPONSE_STREAM`)**. It uses a `node:http` DNS lookup hook that rejects private, loopback, link-local, metadata, and reserved IPs at connection time (preventing DNS rebinding), and streams up to 5 MB sealed image responses natively inside the 6 MB uncapped streaming burst.
 
 ## Option A: Deploy with AWS SAM CLI
 

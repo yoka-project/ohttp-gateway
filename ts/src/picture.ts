@@ -8,7 +8,6 @@ const MAX_HOPS = 5
 const SNIFF_SIZE = 512
 const UPSTREAM_TIMEOUT_MS = 20_000
 const REQUEST_TIMEOUT_MS = 60_000
-const NOBODY = '192.0.2.1'
 
 const DECLARED_IMAGES = new Set([
   'image/svg+xml',
@@ -24,7 +23,7 @@ export async function fetchPicture(
   inner: InnerRequest,
   refused: readonly string[],
   platform: Platform,
-  clientSignal?: AbortSignal,
+  clientSignal: AbortSignal,
 ): Promise<InnerResponse> {
   if (inner.method !== 'GET' || inner.hasBody) return { status: 403, headers: [], body: null }
 
@@ -38,26 +37,23 @@ export async function fetchPicture(
     const allowed = await platform.allow(host)
     if (!allowed) return { status: 429, headers: [], body: null }
 
-    const signals: AbortSignal[] = [requestTimeout, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]
-    if (clientSignal) signals.push(clientSignal)
+    const unanswered = new AbortController()
+    const timer = setTimeout(() => unanswered.abort(), UPSTREAM_TIMEOUT_MS)
 
     let response: Response
     try {
-      const headers = new Headers({
-        'User-Agent': 'Mozilla/5.0',
-        Accept: 'image/*',
-        'X-Real-IP': NOBODY,
-      })
       response = await platform.fetch(
         new Request(currentUrl, {
           method: 'GET',
-          headers,
+          headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'image/*' },
           redirect: 'manual',
-          signal: AbortSignal.any(signals),
+          signal: AbortSignal.any([unanswered.signal, requestTimeout, clientSignal]),
         }),
       )
     } catch {
       return { status: 502, headers: [], body: null }
+    } finally {
+      clearTimeout(timer)
     }
 
     if (REDIRECT_STATUSES.has(response.status)) {

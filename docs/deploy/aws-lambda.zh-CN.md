@@ -2,7 +2,7 @@
 
 [English](aws-lambda.md) | 简体中文
 
-AWS Lambda 适配器位于 `ts/platforms/aws-lambda/`，基于 **Node.js 24（`arm64`）与 Function URL 流式响应（`InvokeMode: RESPONSE_STREAM`）**。打包内置了自定义 `undici` DNS lookup，在实际建连前拦截内网、回环、链路本地、云元数据与保留 IP（可防 DNS Rebinding），并在前 6 MB 不限速流式窗口内原生返回最大 5 MB 的加密图片。
+AWS Lambda 适配器位于 `ts/platforms/aws-lambda/`，基于 **Node.js 24（`arm64`）与 Function URL 流式响应（`InvokeMode: RESPONSE_STREAM`）**。使用 `node:http` 的 DNS lookup 钩子，在实际建连前拦截内网、回环、链路本地、云元数据与保留 IP（可防 DNS Rebinding），并在前 6 MB 不限速流式窗口内原生返回最大 5 MB 的加密图片。
 
 ## 方式一：使用 AWS SAM CLI 部署
 
