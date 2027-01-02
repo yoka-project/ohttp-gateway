@@ -1,65 +1,55 @@
-# Operations & Troubleshooting (ohttp-gateway)
+# Operate ohttp-gateway
 
 English | [简体中文](operations.zh-CN.md)
 
 ## Verification
 
-1. Unauthenticated access returns `404`:
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys
+# 404
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp-keys/token)" https://gateway.example/keys
+# 200
+```
 
-   ```sh
-   curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys
-   # Expect: 404
-   ```
+On Cloudflare, open **Logs → Live** of the Worker and send a request through the relay. `cf-connecting-ip` must not be your address.
 
-2. Authenticated `/keys` returns `200`:
+## Rotate the keys every 90 days
 
-   ```sh
-   curl -i -H "Authorization: Bearer <TOKEN>" https://gateway.example/keys
-   ```
+Keep this order. The published list expires after 120 days.
 
-3. Wrong outer media type returns `415`:
-
-   ```sh
-   curl -s -o /dev/null -w '%{http_code}\n' \
-     -X POST \
-     -H "Authorization: Bearer <TOKEN>" \
-     -H "Content-Type: text/plain" \
-     https://gateway.example/
-   # Expect: 415
-   ```
-
-## Zero-Downtime Key Rotation (Every 90 Days)
-
-Signed key lists expire after **120 days**. Rotate at least every **90 days**:
-
-1. On your trusted offline machine, generate the next key and signed list:
+1. Make a new key:
 
    ```sh
    ohttp-gateway rotate ~/ohttp-keys
    ```
 
-2. **Step A — Update `KEYS` first** (so all running instances can decrypt both the new and old keys):
-   - Cloudflare Workers: `cd ts && npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys`
-   - Other platforms: update `KEYS` and restart/redeploy.
-3. Wait a few minutes for rollout across all instances/isolates.
-4. **Step B — Update `PUBLISHED`** (clients begin encrypting to the new key):
-   - Cloudflare Workers: `cd ts && npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published`
-   - Other platforms: update `PUBLISHED` and restart/redeploy.
-5. **Step C — Retire the old key after 7 days**:
+2. Update `KEYS`. On Cloudflare, in `ts`:
+
+   ```sh
+   npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
+   ```
+
+3. Wait 5 minutes, then update `PUBLISHED`:
+
+   ```sh
+   npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
+   ```
+
+4. After 7 days, remove the old key and update `KEYS` again:
 
    ```sh
    ohttp-gateway retire ~/ohttp-keys
+   npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
    ```
 
-   Upload the updated `~/ohttp-keys/keys` to `KEYS` again.
+On other platforms, change the same settings and restart.
 
-> Always update `KEYS` before `PUBLISHED`. Updating `PUBLISHED` first fails startup validation (`gateway: PUBLISHED names none of KEYS`).
+## Change the token
 
-## Zero-Downtime Relay Token Rotation
-
-1. Append the new token to `TOKENS` (`TOKENS=old,new`) and restart/redeploy the gateway.
-2. Update `TOKEN` on `ohttp-relay` and verify `https://relay.example/keys` returns `200`.
-3. Remove the old token from `TOKENS` (`TOKENS=new`).
+1. Gateway: set `TOKENS` to `old,new`.
+2. Relay: set `TOKEN` to `new`.
+3. Check that `https://relay.example/keys` returns `200`.
+4. Gateway: set `TOKENS` to `new`.
 
 ## Troubleshooting
 

@@ -1,10 +1,8 @@
-# Docker 与 Docker Compose 部署指南（ohttp-gateway）
+# 部署 ohttp-gateway 到 Docker
 
 [English](docker.md) | 简体中文
 
-官方镜像（`ghcr.io/yoka-project/ohttp-gateway`）基于 `distroless/static-debian13:nonroot`，默认监听 `:8080`。现成编排文件位于 `deploy/docker-compose/`。
-
-## 验证并运行单容器
+## Docker
 
 ```sh
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
@@ -23,7 +21,9 @@ docker run -d \
 
 ## Docker Compose（搭配 Caddy）
 
-复制 `deploy/docker-compose/compose.yaml` 与 `deploy/docker-compose/Caddyfile`，将 `Caddyfile` 中的 `gateway.example` 改为你的域名，并创建 `gateway.env`（严禁把 `~/ohttp-keys/root` 复制到服务器）：
+1. 将 `deploy/docker-compose/` 中的 `compose.yaml` 和 `Caddyfile` 复制到服务器。
+2. 在 `Caddyfile` 中填写你的域名。
+3. 创建 `gateway.env`：
 
 ```ini
 KEYS=<keys 文件的内容>
@@ -32,7 +32,7 @@ TOKENS=<中继共享令牌>
 REFUSED=relay.example,gateway.example
 ```
 
-启动服务：
+4. 启动：
 
 ```sh
 docker compose up -d

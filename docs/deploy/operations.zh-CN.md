@@ -1,65 +1,55 @@
-# 部署验证、运维与故障排查（ohttp-gateway）
+# 运维 ohttp-gateway
 
 [English](operations.md) | 简体中文
 
 ## 部署验证
 
-1. 未鉴权访问返回 `404`：
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys
+# 404
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat ~/ohttp-keys/token)" https://gateway.example/keys
+# 200
+```
 
-   ```sh
-   curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys
-   # 预期: 404
-   ```
+在 Cloudflare 打开 Worker 的 **Logs → Live**，通过中继发一次请求。`cf-connecting-ip` 不能是你的 IP。
 
-2. 携带令牌访问 `/keys` 返回 `200`：
+## 每 90 天轮换密钥
 
-   ```sh
-   curl -i -H "Authorization: Bearer <TOKEN>" https://gateway.example/keys
-   ```
+按顺序操作。公钥列表 120 天后过期。
 
-3. 非法外层类型返回 `415`：
-
-   ```sh
-   curl -s -o /dev/null -w '%{http_code}\n' \
-     -X POST \
-     -H "Authorization: Bearer <TOKEN>" \
-     -H "Content-Type: text/plain" \
-     https://gateway.example/
-   # 预期: 415
-   ```
-
-## 零停机 OHTTP 密钥轮换（每 90 天）
-
-签名公钥列表有效期为 **120 天**，建议至少每 **90 天**轮换一次：
-
-1. 在本地离线机器生成新密钥与新签名列表：
+1. 生成新密钥：
 
    ```sh
    ohttp-gateway rotate ~/ohttp-keys
    ```
 
-2. **步骤 A — 先更新 `KEYS`**（确保所有实例在客户端看到新公钥前能同时解密新旧两把密钥）：
-   - Cloudflare Workers：`cd ts && npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys`
-   - 其他平台：更新 `KEYS` 并重启或重新部署。
-3. 等待数分钟，确认所有实例/Isolate 生效。
-4. **步骤 B — 再更新 `PUBLISHED`**（客户端开始使用新公钥加密）：
-   - Cloudflare Workers：`cd ts && npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published`
-   - 其他平台：更新 `PUBLISHED` 并重启或重新部署。
-5. **步骤 C — 7 天后退役旧密钥**：
+2. 更新 `KEYS`。Cloudflare 在 `ts` 目录运行：
+
+   ```sh
+   npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
+   ```
+
+3. 等 5 分钟，再更新 `PUBLISHED`：
+
+   ```sh
+   npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
+   ```
+
+4. 7 天后移除旧密钥，再次更新 `KEYS`：
 
    ```sh
    ohttp-gateway retire ~/ohttp-keys
+   npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
    ```
 
-   再次将更新后的 `~/ohttp-keys/keys` 写入 `KEYS`。
+其他平台修改相同的配置项并重启。
 
-> 务必先更新 `KEYS`，再更新 `PUBLISHED`，否则会因校验失败无法启动（`gateway: PUBLISHED names none of KEYS`）。
+## 更换令牌
 
-## 零停机更换中继令牌
-
-1. 在网关 `TOKENS` 中追加新令牌：`TOKENS=旧令牌,新令牌`，重启或重新部署。
-2. 更新 `ohttp-relay` 的 `TOKEN`，确认 `https://relay.example/keys` 返回 `200`。
-3. 从网关 `TOKENS` 中移除旧令牌：`TOKENS=新令牌`。
+1. 网关：将 `TOKENS` 设为 `旧令牌,新令牌`。
+2. 中继：将 `TOKEN` 设为 `新令牌`。
+3. 确认 `https://relay.example/keys` 返回 `200`。
+4. 网关：将 `TOKENS` 设为 `新令牌`。
 
 ## 故障排查
 

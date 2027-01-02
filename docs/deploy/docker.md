@@ -1,10 +1,8 @@
-# Docker & Docker Compose Deployment (ohttp-gateway)
+# Deploy ohttp-gateway to Docker
 
 English | [简体中文](docker.zh-CN.md)
 
-The official image (`ghcr.io/yoka-project/ohttp-gateway`) is built on `distroless/static-debian13:nonroot`, listens on `:8080`, and exposes port `8080`. Ready-to-use manifests live in `deploy/docker-compose/`.
-
-## Verify & Run Single Container
+## Docker
 
 ```sh
 gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yoka-project/ohttp-gateway
@@ -23,7 +21,9 @@ docker run -d \
 
 ## Docker Compose with Caddy
 
-Copy `deploy/docker-compose/compose.yaml` and `deploy/docker-compose/Caddyfile`, replace `gateway.example` in `Caddyfile`, and create `gateway.env` (never copy `~/ohttp-keys/root` onto the server):
+1. Copy `compose.yaml` and `Caddyfile` from `deploy/docker-compose/` to the server.
+2. Put your domain in `Caddyfile`.
+3. Create `gateway.env`:
 
 ```ini
 KEYS=<contents of ~/ohttp-keys/keys>
@@ -32,7 +32,7 @@ TOKENS=<shared-relay-token>
 REFUSED=relay.example,gateway.example
 ```
 
-Then run:
+4. Start:
 
 ```sh
 docker compose up -d

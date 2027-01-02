@@ -133,20 +133,6 @@ gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yok
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
 [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=)
 
-手动 Cloudflare Workers CLI 部署：
-
-```sh
-npm ci --prefix ts
-(cd ts && npx cf auth login)
-make deploy DOMAIN=gateway.example REFUSED=relay.example,gateway.example VERSION=v0.1.0
-cd ts
-npx cf workers secrets update KEYS --worker ohttp-gateway --type secret_text < ~/ohttp-keys/keys
-npx cf workers secrets update PUBLISHED --worker ohttp-gateway --type secret_text < ~/ohttp-keys/published
-openssl rand -base64 32 | tee /dev/tty | npx cf workers secrets update TOKENS --worker ohttp-gateway --type secret_text
-cd ..
-make probe DOMAIN=gateway.example
-```
-
 ## 密钥轮换周期
 
 加密套件：`DHKEM(X25519, HKDF-SHA256)`、`HKDF-SHA256`、`AES-128-GCM`。签名公钥列表有效期为 120 天，建议每 90 天轮换一次：

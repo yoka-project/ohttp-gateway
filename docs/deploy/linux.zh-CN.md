@@ -1,10 +1,8 @@
-# Linux 服务器部署指南（ohttp-gateway）
+# 部署 ohttp-gateway 到 Linux
 
 [English](linux.md) | 简体中文
 
-`ohttp-gateway` 二进制监听 `127.0.0.1:8080`，前端搭配 Caddy 或 Nginx 终结 TLS。适用于任意 Linux VPS 及 Oracle Cloud 永久免费 ARM 主机。
-
-## 1. 安装二进制程序
+## 1. 安装
 
 ```sh
 curl -fLO https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64
@@ -12,16 +10,16 @@ gh attestation verify ohttp-gateway-linux-amd64 --repo yoka-project/ohttp-gatewa
 sudo install -m 0755 ohttp-gateway-linux-amd64 /usr/local/bin/ohttp-gateway
 ```
 
-（ARM64 服务器如 Oracle Cloud Ampere A1 请替换为 `linux-arm64`。）
+ARM64 服务器使用 `linux-arm64`。
 
-## 2. 创建系统用户与配置文件
+## 2. 配置
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin ohttp-gateway
 sudo install -d -m 0750 -o root -g ohttp-gateway /etc/ohttp-gateway
 ```
 
-创建 `/etc/ohttp-gateway/gateway.env`（严禁将 `~/ohttp-keys/root` 复制到服务器）：
+创建 `/etc/ohttp-gateway/gateway.env`：
 
 ```ini
 KEYS=<keys 文件的内容>
@@ -36,7 +34,7 @@ sudo chown root:ohttp-gateway /etc/ohttp-gateway/gateway.env
 sudo chmod 0640 /etc/ohttp-gateway/gateway.env
 ```
 
-## 3. 配置 systemd
+## 3. 启动
 
 将 `deploy/systemd/ohttp-gateway.service` 复制到 `/etc/systemd/system/ohttp-gateway.service`，然后启动：
 
@@ -46,9 +44,9 @@ sudo systemctl enable --now ohttp-gateway
 sudo systemctl status ohttp-gateway
 ```
 
-## 4. 配置反向代理
+## 4. 添加 HTTPS
 
-分块 OHTTP 会流式返回最大 5 MB 的图片，反向代理需关闭缓冲与访问日志，并确保透传 `Authorization` 请求头。
+使用 Caddy 或 Nginx。
 
 ### Caddy
 

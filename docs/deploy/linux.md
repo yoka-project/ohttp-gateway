@@ -1,10 +1,8 @@
-# Linux Server Deployment (ohttp-gateway)
+# Deploy ohttp-gateway to Linux
 
 English | [简体中文](linux.zh-CN.md)
 
-The Go binary listens on `127.0.0.1:8080` and runs behind Caddy or Nginx for TLS termination. Suitable for any Linux VPS including Oracle Cloud Always Free ARM instances.
-
-## 1. Install Binary
+## 1. Install
 
 ```sh
 curl -fLO https://github.com/yoka-project/ohttp-gateway/releases/latest/download/ohttp-gateway-linux-amd64
@@ -12,16 +10,16 @@ gh attestation verify ohttp-gateway-linux-amd64 --repo yoka-project/ohttp-gatewa
 sudo install -m 0755 ohttp-gateway-linux-amd64 /usr/local/bin/ohttp-gateway
 ```
 
-(Use `linux-arm64` on ARM64 servers such as Oracle Cloud Ampere A1.)
+On ARM64, use `linux-arm64`.
 
-## 2. Create Service User & Config
+## 2. Configure
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin ohttp-gateway
 sudo install -d -m 0750 -o root -g ohttp-gateway /etc/ohttp-gateway
 ```
 
-Create `/etc/ohttp-gateway/gateway.env` (never copy `~/ohttp-keys/root` to the server):
+Create `/etc/ohttp-gateway/gateway.env`:
 
 ```ini
 KEYS=<contents of ~/ohttp-keys/keys>
@@ -36,7 +34,7 @@ sudo chown root:ohttp-gateway /etc/ohttp-gateway/gateway.env
 sudo chmod 0640 /etc/ohttp-gateway/gateway.env
 ```
 
-## 3. Install systemd Unit
+## 3. Start
 
 Copy `deploy/systemd/ohttp-gateway.service` to `/etc/systemd/system/ohttp-gateway.service`, then:
 
@@ -46,9 +44,9 @@ sudo systemctl enable --now ohttp-gateway
 sudo systemctl status ohttp-gateway
 ```
 
-## 4. Configure Reverse Proxy
+## 4. Add HTTPS
 
-Disable response buffering for chunked OHTTP streaming (up to 5 MB images), disable access logs, and preserve the `Authorization` header.
+Use Caddy or Nginx.
 
 ### Caddy
 
