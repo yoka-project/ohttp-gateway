@@ -30,7 +30,7 @@ image:
 
 deploy: ts
 	@test -n "$(DOMAIN)" && test -n "$(REFUSED)" && test -n "$(VERSION)" || { echo "DOMAIN, REFUSED and VERSION are needed"; exit 1; }
-	cd ts/platforms/cloudflare && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
+	cd ts && $(WRANGLER) deploy --domain "$(DOMAIN)" --var "REFUSED:$(REFUSED)" --tag "$(VERSION)" --message "$(VERSION)"
 
 probe:
 	test "$$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 10 --retry-delay 3 --retry-all-errors "https://$(DOMAIN)/keys")" = 404

@@ -129,18 +129,18 @@ gh attestation verify oci://ghcr.io/yoka-project/ohttp-gateway:latest --repo yok
 
 The zero-dependency TypeScript + Web Crypto implementation in `ts/` runs on **Cloudflare Workers Free & Paid** (~9 KB gzipped), **Vercel**, and **AWS Lambda (Function URL streaming)**:
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyoka-project%2Fohttp-gateway&root-directory=ts%2Fplatforms%2Fvercel&env=KEYS,PUBLISHED,TOKENS,REFUSED&project-name=ohttp-gateway)
 [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=docker&name=ohttp-gateway&image=ghcr.io%2Fyoka-project%2Fohttp-gateway%3Alatest&ports=8080%3Bhttp%3B%2F&env%5BLISTEN%5D=%3A8080&env%5BKEYS%5D=&env%5BPUBLISHED%5D=&env%5BTOKENS%5D=&env%5BREFUSED%5D=)
 
 Manual Cloudflare Workers CLI deployment:
 
 ```sh
-cd ts/platforms/cloudflare
+cd ts
 npx wrangler secret put KEYS < ~/ohttp-keys/keys
 npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
 openssl rand -base64 32 | npx wrangler secret put TOKENS
-cd ../../..
+cd ..
 npm ci --prefix ts
 make deploy DOMAIN=gateway.example REFUSED=relay.example,gateway.example VERSION=v0.1.0
 make probe DOMAIN=gateway.example

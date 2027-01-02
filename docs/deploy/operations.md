@@ -39,11 +39,11 @@ Signed key lists expire after **120 days**. Rotate at least every **90 days**:
    ```
 
 2. **Step A — Update `KEYS` first** (so all running instances can decrypt both the new and old keys):
-   - Cloudflare Workers: `cd ts/platforms/cloudflare && npx wrangler secret put KEYS < ~/ohttp-keys/keys`
+   - Cloudflare Workers: `cd ts && npx wrangler secret put KEYS < ~/ohttp-keys/keys`
    - Other platforms: update `KEYS` and restart/redeploy.
 3. Wait a few minutes for rollout across all instances/isolates.
 4. **Step B — Update `PUBLISHED`** (clients begin encrypting to the new key):
-   - Cloudflare Workers: `cd ts/platforms/cloudflare && npx wrangler secret put PUBLISHED < ~/ohttp-keys/published`
+   - Cloudflare Workers: `cd ts && npx wrangler secret put PUBLISHED < ~/ohttp-keys/published`
    - Other platforms: update `PUBLISHED` and restart/redeploy.
 5. **Step C — Retire the old key after 7 days**:
 

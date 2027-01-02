@@ -6,7 +6,7 @@ The Cloudflare Workers adapter lives in `ts/platforms/cloudflare/`. It runs the 
 
 ## Option A: One-Click Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts)
 
 After deploying:
 
@@ -31,11 +31,11 @@ Requirements: Node.js 24+, a domain hosted on Cloudflare.
 2. Upload Secrets:
 
    ```sh
-   cd ts/platforms/cloudflare
+   cd ts
    npx wrangler secret put KEYS < ~/ohttp-keys/keys
    npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
    openssl rand -base64 32 | tee /dev/tty | npx wrangler secret put TOKENS
-   cd ../../..
+   cd ..
    ```
 
 3. Deploy to your custom domain:
@@ -54,7 +54,7 @@ Requirements: Node.js 24+, a domain hosted on Cloudflare.
 5. Privacy check after deploying `ohttp-relay`:
 
    ```sh
-   cd ts/platforms/cloudflare
+   cd ts
    npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
    ```
 

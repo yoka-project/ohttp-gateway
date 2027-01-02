@@ -6,7 +6,7 @@ Cloudflare Workers 适配器位于 `ts/platforms/cloudflare/`，运行纯 TypeSc
 
 ## 方式一：一键部署
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts/platforms/cloudflare)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts)
 
 部署完成后在 Cloudflare 控制台执行：
 
@@ -31,11 +31,11 @@ Cloudflare Workers 适配器位于 `ts/platforms/cloudflare/`，运行纯 TypeSc
 2. 写入 Secrets：
 
    ```sh
-   cd ts/platforms/cloudflare
+   cd ts
    npx wrangler secret put KEYS < ~/ohttp-keys/keys
    npx wrangler secret put PUBLISHED < ~/ohttp-keys/published
    openssl rand -base64 32 | tee /dev/tty | npx wrangler secret put TOKENS
-   cd ../../..
+   cd ..
    ```
 
 3. 构建并部署到自定义域名：
@@ -54,7 +54,7 @@ Cloudflare Workers 适配器位于 `ts/platforms/cloudflare/`，运行纯 TypeSc
 5. 部署好 `ohttp-relay` 后进行隐私自检：
 
    ```sh
-   cd ts/platforms/cloudflare
+   cd ts
    npx wrangler tail ohttp-gateway --format json | jq '.event.request.headers'
    ```
 

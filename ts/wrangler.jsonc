@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "ohttp-gateway",
-  "main": "index.ts",
+  "main": "platforms/cloudflare/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": false,
