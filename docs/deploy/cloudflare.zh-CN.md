@@ -8,15 +8,16 @@ Cloudflare Workers 适配器位于 `ts/platforms/cloudflare/`，运行纯 TypeSc
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts)
 
-部署完成后在 Cloudflare 控制台执行：
+1. 在可信的机器上运行 `ohttp-gateway rotate ~/ohttp-keys` 生成密钥。
+2. 填写部署页面。所有值都存为 Secret，之后重新部署也会保留：
+   - `KEYS`：`~/ohttp-keys/keys` 的内容
+   - `PUBLISHED`：`~/ohttp-keys/published` 的内容
+   - `TOKENS`：用 `openssl rand -base64 32` 生成
+   - `REFUSED`：如 `relay.example,gateway.example`
+3. 进入 **Settings → Domains & Routes** 绑定自定义域名（如 `gateway.example`）。
+4. 验证未鉴权访问返回 `404`：`curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys`。
 
-1. 进入 **Workers & Pages → ohttp-gateway → Settings → Variables and Secrets**：
-   - 添加加密 Secret `KEYS`（`~/ohttp-keys/keys` 的内容）
-   - 添加加密 Secret `PUBLISHED`（`~/ohttp-keys/published` 的内容）
-   - 添加加密 Secret `TOKENS`（`openssl rand -base64 32` 生成）
-   - 添加普通变量 `REFUSED`（如 `relay.example,gateway.example`）
-2. 进入 **Settings → Domains & Routes** 绑定自定义域名（如 `gateway.example`）。
-3. 验证未鉴权访问返回 `404`：`curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys`。
+按钮会把 `ts/` 复制成你名下的新仓库，它不会跟随本仓库发版。若要每次发版自动部署，请保持 Worker 名称为 `ohttp-gateway`，在 **Settings → Build** 断开副本仓库，再配置[方式三](#方式三github-actions-自动部署)。
 
 ## 方式二：手动命令行（`wrangler`）
 

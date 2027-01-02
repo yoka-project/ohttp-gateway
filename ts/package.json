@@ -13,6 +13,22 @@
     "fmt:check": "oxfmt --check src platforms test vite.config.ts eslint.config.mjs",
     "check": "npm run typecheck && npm run fmt:check && npm run lint && npm run test && npm run build"
   },
+  "cloudflare": {
+    "bindings": {
+      "KEYS": {
+        "description": "Contents of `~/ohttp-keys/keys`, made by `ohttp-gateway rotate ~/ohttp-keys`."
+      },
+      "PUBLISHED": {
+        "description": "Contents of `~/ohttp-keys/published`, made by the same command."
+      },
+      "TOKENS": {
+        "description": "Token shared with the relay. Make one with `openssl rand -base64 32`."
+      },
+      "REFUSED": {
+        "description": "Domains never fetched, at least those of the relay and the gateway, such as `relay.example,gateway.example`."
+      }
+    }
+  },
   "devDependencies": {
     "@antfu/eslint-config": "^11.0.0",
     "@types/node": "^26.6.12",

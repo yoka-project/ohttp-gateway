@@ -8,15 +8,16 @@ The Cloudflare Workers adapter lives in `ts/platforms/cloudflare/`. It runs the 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yoka-project/ohttp-gateway/tree/main/ts)
 
-After deploying:
+1. Generate keys on a trusted machine with `ohttp-gateway rotate ~/ohttp-keys`.
+2. Fill in the setup page. Cloudflare stores every value as a secret, and later deployments keep them:
+   - `KEYS`: contents of `~/ohttp-keys/keys`
+   - `PUBLISHED`: contents of `~/ohttp-keys/published`
+   - `TOKENS`: generated with `openssl rand -base64 32`
+   - `REFUSED`: e.g. `relay.example,gateway.example`
+3. Under **Settings → Domains & Routes**, attach your custom domain (e.g. `gateway.example`).
+4. Verify unauthenticated access returns `404`: `curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys`.
 
-1. In **Workers & Pages → ohttp-gateway → Settings → Variables and Secrets**:
-   - Add encrypted secret `KEYS` (from `~/ohttp-keys/keys`)
-   - Add encrypted secret `PUBLISHED` (from `~/ohttp-keys/published`)
-   - Add encrypted secret `TOKENS` (generated with `openssl rand -base64 32`)
-   - Add plaintext variable `REFUSED` (e.g. `relay.example,gateway.example`)
-2. Under **Settings → Domains & Routes**, attach your custom domain (e.g. `gateway.example`).
-3. Verify unauthenticated access returns `404`: `curl -s -o /dev/null -w '%{http_code}\n' https://gateway.example/keys`.
+The button copies `ts/` into a new repository of yours, which does not follow releases of this one. To deploy every release, keep the Worker name `ohttp-gateway`, disconnect the copy under **Settings → Build**, and set up [Option C](#option-c-github-actions-auto-deploy).
 
 ## Option B: Manual CLI (`wrangler`)
 
